@@ -1,10 +1,12 @@
 import type { Prisma } from '@prisma/client'
-import { Router } from 'express'
+import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { requireAuth } from '../auth'
 import { prisma } from '../db'
 import { buildOutline, calcProgress } from '../lib/outline'
 import { COURSEWORK_TEMPLATE, type TemplateNode } from '../lib/template'
+import { imagesRouter } from './images'
+import { sectionsRouter } from './sections'
 
 const topicField = z.string().trim().min(5, 'Тема має містити щонайменше 5 символів')
 const typeField = z.enum(['COURSEWORK', 'BACHELOR', 'MASTER'])
@@ -42,6 +44,7 @@ const sectionSelect = {
   position: true,
   weight: true,
   completed: true,
+  charCount: true,
 } as const
 
 export const projectsRouter = Router()
@@ -71,7 +74,15 @@ async function createSections(
 ) {
   for (const [position, node] of nodes.entries()) {
     const section = await tx.section.create({
-      data: { projectId, parentId, kind: node.kind, title: node.title, weight: node.weight, position },
+      data: {
+        projectId,
+        parentId,
+        kind: node.kind,
+        title: node.title,
+        weight: node.weight,
+        hint: node.hint ?? '',
+        position,
+      },
     })
     if (node.children?.length) await createSections(tx, projectId, node.children, section.id)
   }
@@ -132,20 +143,14 @@ projectsRouter.delete('/:id', async (req, res) => {
   res.status(204).end()
 })
 
-projectsRouter.patch('/:id/sections/:sectionId', async (req, res) => {
-  const data = z
-    .object({ title: z.string().trim().min(1).optional(), completed: z.boolean().optional() })
-    .parse(req.body)
-  const section = await prisma.section.findFirst({
-    where: {
-      id: req.params.sectionId,
-      project: { id: req.params.id, userId: res.locals.userId },
-    },
-  })
-  if (!section) {
-    res.status(404).json({ error: 'Розділ не знайдено' })
+/** Пропускає далі лише запити до роботи поточного користувача; чужа робота виглядає як неіснуюча. */
+async function requireOwnedProject(req: Request, res: Response, next: NextFunction) {
+  if (!(await findOwned(String(req.params.id), res.locals.userId))) {
+    res.status(404).json({ error: 'Роботу не знайдено' })
     return
   }
-  await prisma.section.update({ where: { id: section.id }, data })
-  res.status(204).end()
-})
+  next()
+}
+
+projectsRouter.use('/:id/sections', requireOwnedProject, sectionsRouter)
+projectsRouter.use('/:id/images', requireOwnedProject, imagesRouter)

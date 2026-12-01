@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildOutline, calcProgress, type FlatSection } from './outline'
+import { buildOutline, calcProgress, findNode, sectionDepth, type FlatSection } from './outline'
 import { COURSEWORK_TEMPLATE, type TemplateNode } from './template'
 
 const s = (over: Partial<FlatSection> & { id: string }): FlatSection => ({
@@ -106,15 +106,16 @@ describe('COURSEWORK_TEMPLATE', () => {
   const flatten = (nodes: TemplateNode[]): TemplateNode[] =>
     nodes.flatMap((node) => [node, ...flatten(node.children ?? [])])
 
-  it('має ваги, що в сумі дають 100', () => {
-    const total = flatten(COURSEWORK_TEMPLATE).reduce((sum, node) => sum + node.weight, 0)
-    expect(total).toBe(100)
+  it('має ваги частин без підрозділів, що в сумі дають 100', () => {
+    const leaves = flatten(COURSEWORK_TEMPLATE).filter((node) => !node.children?.length)
+    expect(leaves.reduce((sum, node) => sum + node.weight, 0)).toBe(100)
   })
 
   it('містить обовʼязкові частини у порядку з вимог до курсової', () => {
     expect(COURSEWORK_TEMPLATE.map((node) => node.kind)).toEqual([
       'TITLE_PAGE',
       'ABSTRACT',
+      'ABSTRACT_EN',
       'GLOSSARY',
       'CONTENTS',
       'INTRO',
@@ -127,5 +128,30 @@ describe('COURSEWORK_TEMPLATE', () => {
       'SOURCES',
       'APPENDIX',
     ])
+  })
+})
+
+describe('sectionDepth', () => {
+  it('рахує рівень вкладеності від розділу верхнього рівня', () => {
+    const sections = [
+      { id: 'a', parentId: null },
+      { id: 'a1', parentId: 'a' },
+      { id: 'a1x', parentId: 'a1' },
+    ]
+    expect(sectionDepth(sections, 'a')).toBe(1)
+    expect(sectionDepth(sections, 'a1')).toBe(2)
+    expect(sectionDepth(sections, 'a1x')).toBe(3)
+  })
+})
+
+describe('findNode', () => {
+  it('знаходить вкладений вузол разом із його номером', () => {
+    const tree = buildOutline([
+      s({ id: 'a' }),
+      s({ id: 'a1', parentId: 'a', kind: 'SUBSECTION' }),
+      s({ id: 'a1x', parentId: 'a1', kind: 'SUBSECTION' }),
+    ])
+    expect(findNode(tree, 'a1x')?.number).toBe('1.1.1')
+    expect(findNode(tree, 'missing')).toBeNull()
   })
 })

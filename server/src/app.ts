@@ -24,6 +24,16 @@ export function createApp() {
       res.status(400).json({ error: err.issues[0]?.message ?? 'Некоректні дані' })
       return
     }
+    // Помилки розбору тіла запиту (завеликий файл, пошкоджений JSON) мають власний код 4xx.
+    const status = typeof err === 'object' && err !== null && 'status' in err ? Number(err.status) : 500
+    if (status === 413) {
+      res.status(413).json({ error: 'Файл завеликий: дозволено до 5 МБ' })
+      return
+    }
+    if (status >= 400 && status < 500) {
+      res.status(status).json({ error: 'Некоректний запит' })
+      return
+    }
     console.error(err)
     res.status(500).json({ error: 'Внутрішня помилка сервера' })
   })

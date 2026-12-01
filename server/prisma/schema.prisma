@@ -16,6 +16,7 @@ enum ProjectType {
 enum SectionKind {
   TITLE_PAGE
   ABSTRACT
+  ABSTRACT_EN
   GLOSSARY
   CONTENTS
   INTRO
@@ -55,31 +56,54 @@ model Project {
   sources    Source[]
   tasks      Task[]
   notes      Note[]
+  images     Image[]
 
   @@index([userId])
   @@map("projects")
 }
 
 model Section {
-  id        String      @id @default(cuid())
-  projectId String
-  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  parentId  String?
-  parent    Section?    @relation("SectionTree", fields: [parentId], references: [id], onDelete: Cascade)
-  children  Section[]   @relation("SectionTree")
-  kind      SectionKind
-  title     String
-  position  Int
+  id           String      @id @default(cuid())
+  projectId    String
+  project      Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parentId     String?
+  parent       Section?    @relation("SectionTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children     Section[]   @relation("SectionTree")
+  kind         SectionKind
+  title        String
+  position     Int
   // Вага розділу у формулі прогресу P = Σ(w·c) / Σw
-  weight    Int         @default(0)
-  completed Boolean     @default(false)
+  weight       Int         @default(0)
+  completed    Boolean     @default(false)
+  // Підказка «що тут писати» з вимог до курсової
+  hint         String      @default("")
   // Документ редактора Tiptap у форматі JSON
-  content   Json?
-  updatedAt DateTime    @updatedAt
-  citations Citation[]
+  content      Json?
+  // Показники вмісту, обчислені під час збереження: обсяг тексту та кількість підписів.
+  // Завдяки їм нумерація рисунків і прогрес не потребують читання всіх текстів.
+  charCount    Int         @default(0)
+  wordCount    Int         @default(0)
+  figureCount  Int         @default(0)
+  tableCount   Int         @default(0)
+  listingCount Int         @default(0)
+  updatedAt    DateTime    @updatedAt
+  citations    Citation[]
 
   @@index([projectId, parentId, position])
   @@map("sections")
+}
+
+// Зображення для рисунків. Зберігаються в базі, щоб експорт у DOCX мав до них доступ.
+model Image {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  mime      String
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@index([projectId])
+  @@map("images")
 }
 
 model Source {

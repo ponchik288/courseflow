@@ -8,19 +8,20 @@ export interface FlatSection {
   completed: boolean
 }
 
-export interface OutlineNode extends FlatSection {
+/** Вузол дерева структури: поля розділу з бази плюс обчислені номер і готовність. */
+export type OutlineNode<T extends FlatSection = FlatSection> = T & {
   /** «1», «1.2», «1.2.1» для розділів і підрозділів, «А» для додатків, інакше null. */
   number: string | null
   /** Готовність вузла у відсотках з урахуванням усіх вкладених підрозділів. */
   progress: number
-  children: OutlineNode[]
+  children: OutlineNode<T>[]
 }
 
 /** Літери для позначення додатків (без Ґ, Є, З, І, Ї, Й, О, Ч, Ь згідно з ДСТУ 3008:2015). */
 const APPENDIX_LETTERS = 'АБВГДЕЖИКЛМНПРСТУФХЦШЩЮЯ'
 
-function groupByParent(sections: FlatSection[]): Map<string | null, FlatSection[]> {
-  const byParent = new Map<string | null, FlatSection[]>()
+function groupByParent<T extends FlatSection>(sections: T[]): Map<string | null, T[]> {
+  const byParent = new Map<string | null, T[]>()
   for (const section of sections) {
     const siblings = byParent.get(section.parentId) ?? []
     siblings.push(section)
@@ -42,7 +43,7 @@ function weightedShare(leaves: FlatSection[]): number {
   return Math.round((done / total) * 100)
 }
 
-function collectLeaves(node: OutlineNode): FlatSection[] {
+function collectLeaves<T extends FlatSection>(node: OutlineNode<T>): FlatSection[] {
   return node.children.length === 0 ? [node] : node.children.flatMap(collectLeaves)
 }
 
@@ -53,16 +54,16 @@ function collectLeaves(node: OutlineNode): FlatSection[] {
  * Нумеруються розділи (1, 2, …), їхні підрозділи будь-якої глибини (1.1, 1.1.1)
  * та додатки (А, Б, …); вступ, висновки й інші структурні частини номера не мають.
  */
-export function buildOutline(sections: FlatSection[]): OutlineNode[] {
+export function buildOutline<T extends FlatSection>(sections: T[]): OutlineNode<T>[] {
   const byParent = groupByParent(sections)
   let chapter = 0
   let appendix = 0
 
-  const build = (section: FlatSection, number: string | null): OutlineNode => {
+  const build = (section: T, number: string | null): OutlineNode<T> => {
     const children = (byParent.get(section.id) ?? []).map((child, index) =>
       build(child, number ? `${number}.${index + 1}` : null),
     )
-    const node: OutlineNode = { ...section, number, progress: 0, children }
+    const node: OutlineNode<T> = { ...section, number, progress: 0, children }
     node.progress = weightedShare(collectLeaves(node))
     return node
   }
@@ -72,6 +73,24 @@ export function buildOutline(sections: FlatSection[]): OutlineNode[] {
     if (section.kind === 'APPENDIX') return build(section, APPENDIX_LETTERS[appendix++] ?? null)
     return build(section, null)
   })
+}
+
+/** Шукає вузол у дереві за ідентифікатором. */
+export function findNode<T extends FlatSection>(nodes: OutlineNode<T>[], id: string): OutlineNode<T> | null {
+  for (const node of nodes) {
+    if (node.id === id) return node
+    const nested = findNode(node.children, id)
+    if (nested) return nested
+  }
+  return null
+}
+
+/** Рівень вкладеності розділу: 1 для розділу верхнього рівня, 2 для підрозділу і так далі. */
+export function sectionDepth(sections: Pick<FlatSection, 'id' | 'parentId'>[], id: string): number {
+  const parents = new Map(sections.map((section) => [section.id, section.parentId]))
+  let depth = 1
+  for (let parent = parents.get(id); parent; parent = parents.get(parent)) depth += 1
+  return depth
 }
 
 /**
