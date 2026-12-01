@@ -79,6 +79,8 @@ model Project {
   city            String          @default("Львів")
   // Рік на титульній сторінці; якщо не задано, береться рік терміну здачі або поточний
   year            Int?
+  // Скільки хвилин відведено на доповідь під час захисту
+  defenseMinutes  Int             @default(7)
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   sections        Section[]
@@ -86,6 +88,9 @@ model Project {
   tasks           Task[]
   images          Image[]
   progressLog     ProgressEntry[]
+  slides          Slide[]
+  questions       Question[]
+  rehearsals      Rehearsal[]
 
   @@index([userId])
   @@map("projects")
@@ -199,4 +204,49 @@ model ProgressEntry {
 
   @@id([projectId, day])
   @@map("progress_log")
+}
+
+/// Слайд презентації до захисту разом із текстом доповіді до нього.
+model Slide {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  position  Int
+  title     String
+  // Що показати на слайді: тези, рисунок, таблиця
+  content   String  @default("")
+  // Що сказати, поки слайд на екрані
+  speech    String  @default("")
+
+  @@index([projectId, position])
+  @@map("slides")
+}
+
+/// Імовірне запитання комісії та підготовлена відповідь.
+model Question {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  text      String
+  answer    String   @default("")
+  // Студент позначає запитання, відповідь на яке вже відпрацював
+  prepared  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([projectId])
+  @@map("questions")
+}
+
+/// Результат однієї репетиції доповіді з таймером.
+model Rehearsal {
+  id           String   @id @default(cuid())
+  projectId    String
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  // Скільки тривала доповідь і яким був ліміт часу на момент репетиції
+  seconds      Int
+  limitSeconds Int
+  createdAt    DateTime @default(now())
+
+  @@index([projectId])
+  @@map("rehearsals")
 }

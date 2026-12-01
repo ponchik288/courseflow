@@ -9,6 +9,7 @@ import { buildOutline, calcProgress, readingOrder, sectionLabel } from '../lib/o
 import { buildPace } from '../lib/pace'
 import { progressSelect, recordProgress } from '../lib/progressLog'
 import { COURSEWORK_TEMPLATE, type TemplateNode } from '../lib/template'
+import { defenseRouter } from './defense'
 import { exportRouter } from './export'
 import { imagesRouter } from './images'
 import { sectionsRouter } from './sections'
@@ -47,6 +48,11 @@ const updateSchema = z
     archived: z.boolean(),
     sourceOrder: z.enum(['CITATION', 'ALPHABET']),
     targetPages: targetPagesField,
+    defenseMinutes: z.coerce
+      .number('Тривалість має бути числом')
+      .int('Тривалість має бути цілим числом хвилин')
+      .min(1, 'Доповідь триває щонайменше хвилину')
+      .max(60, 'Доповідь не може тривати довше за годину'),
     // Дані титульної сторінки
     ministry: textField.max(200),
     department: textField.max(200),
@@ -254,5 +260,6 @@ projectsRouter.use('/:id/sections', requireOwnedProject, sectionsRouter)
 projectsRouter.use('/:id/images', requireOwnedProject, imagesRouter)
 projectsRouter.use('/:id/sources', requireOwnedProject, sourcesRouter)
 projectsRouter.use('/:id/tasks', requireOwnedProject, tasksRouter)
+projectsRouter.use('/:id/defense', requireOwnedProject, defenseRouter)
 // Перевірка готовності (/review) та експорт (/export) живуть в одному модулі.
 projectsRouter.use('/:id', requireOwnedProject, exportRouter)
