@@ -24,7 +24,7 @@ export const STAGES: Stage[] = [
 ]
 
 /** Сторінки роботи поза маршрутом. */
-export const TASKS_PAGE = { path: 'tasks', title: 'Завдання', ready: false }
+export const TASKS_PAGE = { path: 'tasks', title: 'План і темп', ready: true }
 
 /** Назва сторінки роботи за останнім сегментом адреси. */
 export function projectPageTitle(segment: string | undefined): string | null {

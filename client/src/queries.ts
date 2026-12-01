@@ -2,11 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   api,
   type FoundSource,
+  type Insights,
   type OutlineNode,
   type ProjectDetails,
   type ProjectSummary,
   type SourceOrder,
   type SourcesResponse,
+  type Task,
 } from './api'
 import { reorderOutline } from './sections'
 
@@ -150,4 +152,111 @@ export function useSourceMutations(projectId: string | undefined) {
   })
 
   return { add, addByDoi, update, remove, search, setOrder }
+}
+
+/** Параметри роботи, які можна змінити після створення. */
+export function useUpdateProject(projectId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) => api(`/projects/${projectId}`, { method: 'PATCH', body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['projects'] }),
+  })
+}
+
+/** Вага розділу у формулі готовності. Після зміни перераховуються готовність і очікуваний обсяг усіх частин. */
+export function useSetWeight(projectId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, weight }: { id: string; weight: number }) =>
+      api(`/projects/${projectId}/sections/${id}`, { method: 'PATCH', body: { weight } }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['projects'] }),
+  })
+}
+
+/** Кроки календарного плану та власні завдання. */
+export function useTasks(projectId: string | undefined) {
+  return useQuery({
+    queryKey: ['projects', projectId, 'tasks'],
+    queryFn: async () => (await api<{ tasks: Task[] }>(`/projects/${projectId}/tasks`)).tasks,
+    enabled: Boolean(projectId),
+  })
+}
+
+/** Темп роботи та поради «що робити далі». */
+export function useInsights(projectId: string | undefined) {
+  return useQuery({
+    queryKey: ['projects', projectId, 'insights'],
+    queryFn: () => api<Insights>(`/projects/${projectId}/insights`),
+    enabled: Boolean(projectId),
+  })
+}
+
+/**
+ * Зміни завдань і плану. Позначка кроку плану змінює і позначку розділу, тому після
+ * кожної зміни оновлюються всі дані роботи: структура, готовність, темп і поради.
+ */
+export function useTaskMutations(projectId: string | undefined) {
+  const queryClient = useQueryClient()
+  const base = `/projects/${projectId}/tasks`
+  const listKey = ['projects', projectId, 'tasks']
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['projects'] })
+
+  const add = useMutation({
+    mutationFn: (body: { title: string; dueDate: string }) => api(base, { method: 'POST', body }),
+    onSuccess: refresh,
+  })
+  const update = useMutation({
+    mutationFn: ({ id, ...body }: { id: string; title?: string; dueDate?: string; done?: boolean }) =>
+      api(`${base}/${id}`, { method: 'PATCH', body }),
+    // Позначка зʼявляється одразу, не чекаючи відповіді сервера.
+    onMutate: async ({ id, dueDate, ...changes }) => {
+      await queryClient.cancelQueries({ queryKey: listKey })
+      const previous = queryClient.getQueryData<Task[]>(listKey)
+      if (previous) {
+        // Порожній рядок із поля дати означає «без терміну».
+        const patch = dueDate === undefined ? changes : { ...changes, dueDate: dueDate || null }
+        queryClient.setQueryData<Task[]>(
+          listKey,
+          previous.map((task) => (task.id === id ? { ...task, ...patch } : task)),
+        )
+      }
+      return { previous }
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) queryClient.setQueryData(listKey, context.previous)
+    },
+    onSettled: refresh,
+  })
+  const remove = useMutation({
+    mutationFn: (id: string) => api(`${base}/${id}`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  })
+  const generate = useMutation({
+    mutationFn: () => api(`${base}/plan`, { method: 'POST' }),
+    onSuccess: refresh,
+  })
+  const replan = useMutation({
+    mutationFn: () => api(`${base}/replan`, { method: 'POST' }),
+    onSuccess: refresh,
+  })
+  const reorder = useMutation({
+    mutationFn: (ids: string[]) => api(`${base}/reorder`, { method: 'POST', body: { ids } }),
+    // Крок лишається там, де його відпустили; терміни оновляться після відповіді сервера.
+    onMutate: async (ids) => {
+      await queryClient.cancelQueries({ queryKey: listKey })
+      const previous = queryClient.getQueryData<Task[]>(listKey)
+      if (previous) {
+        const byId = new Map(previous.map((task) => [task.id, task]))
+        const planned = ids.flatMap((id) => byId.get(id) ?? [])
+        queryClient.setQueryData<Task[]>(listKey, [...planned, ...previous.filter((task) => !task.planned)])
+      }
+      return { previous }
+    },
+    onError: (_error, _ids, context) => {
+      if (context?.previous) queryClient.setQueryData(listKey, context.previous)
+    },
+    onSettled: refresh,
+  })
+
+  return { add, update, remove, generate, replan, reorder }
 }

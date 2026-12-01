@@ -55,6 +55,8 @@ export interface ProjectSummary {
   progress: number
   sourcesCount: number
   sourceOrder: SourceOrder
+  /** Цільовий обсяг роботи в сторінках. */
+  targetPages: number
 }
 
 export type SourceOrder = 'CITATION' | 'ALPHABET'
@@ -124,7 +126,59 @@ export interface OutlineNode {
   progress: number
   /** Обсяг тексту розділу в знаках із пробілами. */
   charCount: number
+  /** Скільки знаків очікується в розділі разом із підрозділами за цільового обсягу роботи. */
+  targetChars: number
   children: OutlineNode[]
+}
+
+/** Крок календарного плану або власне завдання студента. */
+export interface Task {
+  id: string
+  title: string
+  /** «2026-12-14» або null. */
+  dueDate: string | null
+  done: boolean
+  /** true — крок календарного плану з розрахованим терміном. */
+  planned: boolean
+  /** Розділ, якого стосується крок плану. */
+  section: Pick<OutlineNode, 'id' | 'kind' | 'number' | 'title'> | null
+}
+
+export interface PacePoint {
+  /** «2026-12-14». */
+  day: string
+  /** Готовність у відсотках. */
+  value: number
+}
+
+/** Дані графіка темпу, див. server/src/lib/pace.ts. */
+export interface Pace {
+  start: string
+  deadline: string | null
+  today: string
+  planned: PacePoint[]
+  actual: PacePoint[]
+  expected: number | null
+  /** Додатне — робота позаду рівномірного плану, відʼємне — попереду. */
+  lagDays: number | null
+  daysLeft: number | null
+  pagesPerDay: number | null
+}
+
+/** Порада «що робити далі», див. server/src/lib/advice.ts. */
+export interface Advice {
+  code: string
+  tone: 'danger' | 'warning' | 'accent'
+  title: string
+  text: string
+  /** Адреса відносно сторінки роботи. */
+  link: string
+  linkLabel: string
+}
+
+export interface Insights {
+  pace: Pace
+  advice: Advice[]
 }
 
 export type CaptionKind = 'figure' | 'table' | 'listing'

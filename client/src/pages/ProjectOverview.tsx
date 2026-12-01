@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Archive, ArchiveRestore, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, Settings2, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, PROJECT_TYPES } from '../api'
+import { NextSteps } from '../components/NextSteps'
+import { ProjectSettings } from '../components/ProjectSettings'
 import { ProjectError, ProjectSkeleton } from '../components/ProjectState'
 import { RouteMap } from '../components/RouteMap'
 import { Badge, Button, Card, ConfirmDialog, ErrorText, ProgressBar, ProgressRing } from '../components/ui'
@@ -26,6 +28,10 @@ export function ProjectOverview() {
   const queryClient = useQueryClient()
   const project = useProject(id)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // Вікно параметрів відкривається й за адресою з ?edit=1: так на нього посилаються поради.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const editing = searchParams.has('edit')
+  const setEditing = (open: boolean) => setSearchParams(open ? { edit: '1' } : {}, { replace: true })
 
   const archive = useMutation({
     mutationFn: (archived: boolean) => api(`/projects/${id}`, { method: 'PATCH', body: { archived } }),
@@ -68,7 +74,11 @@ export function ProjectOverview() {
             </div>
           )}
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+            <Settings2 size={15} aria-hidden="true" />
+            Параметри
+          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -127,6 +137,10 @@ export function ProjectOverview() {
         </Stat>
       </dl>
 
+      <section aria-label="Наступний крок" className="mt-4">
+        <NextSteps projectId={data.id} />
+      </section>
+
       <section aria-labelledby="route-heading" className="mt-8">
         <h2 id="route-heading" className="text-lg font-bold">
           Маршрут роботи
@@ -169,6 +183,8 @@ export function ProjectOverview() {
           </ul>
         </Card>
       </section>
+
+      <ProjectSettings open={editing} project={data} onClose={() => setEditing(false)} />
 
       <ConfirmDialog
         open={confirmDelete}

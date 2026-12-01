@@ -15,6 +15,7 @@ import { OutlinePage } from './pages/OutlinePage'
 import { ProjectOverview } from './pages/ProjectOverview'
 import { Settings } from './pages/Settings'
 import { SourcesPage } from './pages/SourcesPage'
+import { TasksPage } from './pages/TasksPage'
 
 // Редактор тягне за собою Tiptap і ProseMirror — найважчу частину клієнта, тому його код
 // завантажується окремим файлом лише тоді, коли користувач відкриває сторінку «Написання».
@@ -63,6 +64,7 @@ export default function App() {
         <Route path="/projects/:id" element={<ProjectOverview />} />
         <Route path="/projects/:id/outline" element={<OutlinePage />} />
         <Route path="/projects/:id/sources" element={<SourcesPage />} />
+        <Route path="/projects/:id/tasks" element={<TasksPage />} />
         <Route path="/projects/:id/editor" element={editorElement} />
         <Route path="/projects/:id/editor/:sectionId" element={editorElement} />
         <Route path="/projects/:id/:section" element={<ComingSoon />} />

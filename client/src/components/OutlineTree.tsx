@@ -22,7 +22,16 @@ import { Link } from 'react-router-dom'
 import type { OutlineNode } from '../api'
 import { isAutoSection, sectionLabel } from '../format'
 import type { NewSection } from '../queries'
-import { flattenOutline, hasText, isFrontPart, isManaged, MAX_DEPTH } from '../sections'
+import {
+  flattenOutline,
+  formatVolume,
+  hasText,
+  isFrontPart,
+  isManaged,
+  MAX_DEPTH,
+  nodeChars,
+  nodeWeight,
+} from '../sections'
 import { inputClass } from './styles'
 
 interface Props {
@@ -35,6 +44,9 @@ interface Props {
   onRename: (id: string, title: string) => void
   onDelete: (node: OutlineNode) => void
   onReorder: (ids: string[]) => void
+  /** Режим налаштування ваг: замість готовності рядки показують поля для ваги. */
+  editWeights: boolean
+  onWeight: (id: string, weight: number) => void
 }
 
 type Adding = Pick<NewSection, 'kind' | 'parentId'>
@@ -113,6 +125,30 @@ function IconAction({ label, onClick, children }: { label: string; onClick: () =
   )
 }
 
+/** Поле ваги розділу. Зберігає значення після Enter або втрати фокуса; некоректне значення відкидає. */
+function WeightInput({ label, weight, onChange }: { label: string; weight: number; onChange: (weight: number) => void }) {
+  return (
+    <input
+      type="number"
+      min={0}
+      max={100}
+      step={1}
+      defaultValue={weight}
+      aria-label={`Вага: ${label}`}
+      onBlur={(event) => {
+        const value = Number(event.target.value)
+        const valid = event.target.value !== '' && Number.isInteger(value) && value >= 0 && value <= 100
+        if (valid && value !== weight) onChange(value)
+        else event.target.value = String(weight)
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur()
+      }}
+      className="h-7 w-16 shrink-0 rounded-md border bg-surface px-1.5 text-right text-xs tabular-nums text-fg"
+    />
+  )
+}
+
 function ItemBody({ node, depth, ctx, handle }: { node: OutlineNode; depth: number; ctx: Context; handle: ReactNode }) {
   const label = sectionLabel(node)
   const isParent = node.children.length > 0
@@ -121,9 +157,8 @@ function ItemBody({ node, depth, ctx, handle }: { node: OutlineNode; depth: numb
   const checked = ctx.pendingToggleId === node.id ? !node.completed : node.completed
   const titleClass = `min-w-0 flex-1 text-sm ${depth === 1 ? 'font-bold' : 'font-medium'}`
 
-  let meta = `${node.weight}%`
-  if (isParent) meta = `готово ${node.progress}%`
-  if (isAutoSection(node)) meta = 'формується автоматично'
+  const auto = isAutoSection(node)
+  const volume = auto ? '' : formatVolume(nodeChars(node), node.targetChars)
 
   return (
     <>
@@ -181,7 +216,30 @@ function ItemBody({ node, depth, ctx, handle }: { node: OutlineNode; depth: numb
                 </IconAction>
               </span>
             )}
-            <span className="shrink-0 pr-1 text-right text-xs tabular-nums text-muted">{meta}</span>
+            {auto ? (
+              <span className="shrink-0 pr-1 text-right text-xs text-muted">формується автоматично</span>
+            ) : (
+              <>
+                {volume && (
+                  <span className="hidden w-32 shrink-0 text-right text-xs tabular-nums text-muted sm:block">
+                    {volume}
+                  </span>
+                )}
+                {ctx.editWeights && !isParent ? (
+                  // key скидає поле до нового значення, коли вага оновилася на сервері
+                  <WeightInput
+                    key={node.weight}
+                    label={label}
+                    weight={node.weight}
+                    onChange={(weight) => ctx.onWeight(node.id, weight)}
+                  />
+                ) : (
+                  <span className="w-16 shrink-0 pr-1 text-right text-xs font-semibold tabular-nums text-muted">
+                    {ctx.editWeights ? nodeWeight(node) : `${node.progress} %`}
+                  </span>
+                )}
+              </>
+            )}
           </>
         )}
       </div>

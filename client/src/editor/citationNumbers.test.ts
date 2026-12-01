@@ -109,6 +109,7 @@ describe('reorderOutline', () => {
     completed: false,
     progress: 0,
     charCount: 0,
+    targetChars: 0,
     children,
   })
 

@@ -28,6 +28,9 @@
   --danger: #c02626;
   --danger-soft: #fde8e8;
   --shadow: 0 1px 2px rgb(22 23 27 / 0.04), 0 8px 24px -14px rgb(22 23 27 / 0.14);
+  /* Графіки: фактична лінія чорнилом, планова — сірим, щоб лишатися тлом для факту. */
+  --chart-fact: #2b3fe0;
+  --chart-plan: #868a92;
 }
 
 .dark {
@@ -49,6 +52,8 @@
   --danger: #ff7a7a;
   --danger-soft: #3a1717;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -16px rgb(0 0 0 / 0.6);
+  --chart-fact: #7786fa;
+  --chart-plan: #7f8594;
 }
 
 @theme inline {

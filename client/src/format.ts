@@ -44,6 +44,22 @@ export function formatDate(iso: string, now: Date = new Date()): string {
   })
 }
 
+/** «14 груд.» — коротка дата для осей графіка й таблиць. */
+export function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+}
+
+/** Сьогоднішній день за місцевим часом у форматі «2026-12-14», як у полях дат. */
+export function todayIso(now: Date = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/** Число з десятковою комою: 2.5 → «2,5». */
+export function decimal(value: number, digits = 1): string {
+  return value.toFixed(digits).replace('.', ',')
+}
+
 /** Назва розділу з номером: «Розділ 1. …», «1.2 …», «Додаток А. …». */
 export function sectionLabel(node: Pick<OutlineNode, 'kind' | 'number' | 'title'>): string {
   if (!node.number) return node.title
