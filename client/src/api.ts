@@ -6,15 +6,26 @@ export class ApiError extends Error {
   }
 }
 
+/** Подія на випадок, коли сесія завершилася посеред роботи: застосунок повертає на сторінку входу. */
+export const UNAUTHORIZED_EVENT = 'cf:unauthorized'
+
 export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    method: options.method ?? 'GET',
-    headers: options.body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-  })
+  let res: Response
+  try {
+    res = await fetch(`/api${path}`, {
+      method: options.method ?? 'GET',
+      headers: options.body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    })
+  } catch {
+    throw new ApiError(0, 'Немає зʼєднання із сервером. Перевірте мережу й спробуйте ще раз.')
+  }
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => null)
-  if (!res.ok) throw new ApiError(res.status, data?.error ?? 'Сервер недоступний. Спробуйте пізніше.')
+  if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+    throw new ApiError(res.status, data?.error ?? 'Сервер недоступний. Спробуйте пізніше.')
+  }
   return data as T
 }
 
@@ -52,17 +63,10 @@ export interface OutlineNode {
   number: string | null
   weight: number
   completed: boolean
+  progress: number
   children: OutlineNode[]
 }
 
 export interface ProjectDetails extends ProjectSummary {
   outline: OutlineNode[]
-}
-
-export function daysLeft(deadline: string | null): string | null {
-  if (!deadline) return null
-  const days = Math.ceil((new Date(deadline).getTime() - Date.now()) / 86_400_000)
-  if (days < 0) return 'термін минув'
-  if (days === 0) return 'термін сьогодні'
-  return `${days} дн. до терміну`
 }
