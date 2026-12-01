@@ -57,6 +57,19 @@ export interface ProjectSummary {
   sourceOrder: SourceOrder
   /** Цільовий обсяг роботи в сторінках. */
   targetPages: number
+  // Дані титульної сторінки
+  ministry: string
+  department: string
+  specialty: string
+  student: string
+  studentGroup: string
+  /** true — на титульній сторінці стоїть «Виконала: студентка». */
+  studentFemale: boolean
+  /** Посада й науковий ступінь керівника. */
+  supervisorTitle: string
+  city: string
+  /** Рік на титульній сторінці; null — рік терміну здачі або поточний. */
+  year: number | null
 }
 
 export type SourceOrder = 'CITATION' | 'ALPHABET'
@@ -179,6 +192,43 @@ export interface Advice {
 export interface Insights {
   pace: Pace
   advice: Advice[]
+}
+
+export type Severity = 'error' | 'warning' | 'note'
+
+/** Зауваження автоматичної перевірки, див. server/src/lib/review.ts. */
+export interface Finding {
+  code: string
+  severity: Severity
+  group: 'structure' | 'format' | 'sources'
+  title: string
+  text: string
+  /** Адреса відносно сторінки роботи. */
+  link: string
+  linkLabel: string
+  /** Скорочення, яких немає в переліку умовних позначень. */
+  terms?: string[]
+}
+
+export interface ReviewSummary {
+  errors: number
+  warnings: number
+  notes: number
+}
+
+export interface ReviewResponse {
+  findings: Finding[]
+  summary: ReviewSummary
+}
+
+/** Дані сторінки експорту. */
+export interface ExportInfo {
+  fileName: string
+  /** Кількість сторінок у документі за розкладкою, з якої беруться номери сторінок у змісті. */
+  pages: number
+  review: ReviewSummary
+  /** Правила оформлення, які застосовує експорт. */
+  rules: { label: string; value: string }[]
 }
 
 export type CaptionKind = 'figure' | 'table' | 'listing'

@@ -4,8 +4,10 @@ import {
   type FoundSource,
   type Insights,
   type OutlineNode,
+  type ExportInfo,
   type ProjectDetails,
   type ProjectSummary,
+  type ReviewResponse,
   type SourceOrder,
   type SourcesResponse,
   type Task,
@@ -170,6 +172,34 @@ export function useSetWeight(projectId: string | undefined) {
     mutationFn: ({ id, weight }: { id: string; weight: number }) =>
       api(`/projects/${projectId}/sections/${id}`, { method: 'PATCH', body: { weight } }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['projects'] }),
+  })
+}
+
+/** Зауваження автоматичної перевірки готовності. */
+export function useReview(projectId: string | undefined) {
+  return useQuery({
+    queryKey: ['projects', projectId, 'review'],
+    queryFn: () => api<ReviewResponse>(`/projects/${projectId}/review`),
+    enabled: Boolean(projectId),
+  })
+}
+
+/** Додає знайдені в тексті скорочення до переліку умовних позначень. */
+export function useAddToGlossary(projectId: string | undefined) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (terms: string[]) =>
+      api<{ added: number; sectionId: string }>(`/projects/${projectId}/review/glossary`, { method: 'POST', body: { terms } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['projects'] }),
+  })
+}
+
+/** Обсяг документа, стан перевірки та правила оформлення для сторінки експорту. */
+export function useExportInfo(projectId: string | undefined) {
+  return useQuery({
+    queryKey: ['projects', projectId, 'export'],
+    queryFn: () => api<ExportInfo>(`/projects/${projectId}/export`),
+    enabled: Boolean(projectId),
   })
 }
 
