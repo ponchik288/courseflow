@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/.env
+**/test-results
+**/playwright-report
+.git
+e2e
+docs
+materials

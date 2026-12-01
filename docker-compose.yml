@@ -1,4 +1,8 @@
 name: courseflow
+
+# docker compose up -d                         лише база даних (для розробки)
+# docker compose --profile app up -d --build   база даних і застосунок на http://localhost:5180
+
 services:
   db:
     image: postgres:17-alpine
@@ -11,6 +15,26 @@ services:
       - "5433:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U courseflow -d courseflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    profiles: ["app"]
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://courseflow:courseflow@db:5432/courseflow?schema=public
+      # Ключ підпису сесій: для справжнього розгортання задайте власний у файлі .env поруч із цим файлом.
+      JWT_SECRET: ${JWT_SECRET:-courseflow-local-secret-change-me}
+    ports:
+      # Порт на компʼютері можна змінити змінною APP_PORT, якщо 5180 зайнятий.
+      - "${APP_PORT:-5180}:3001"
 
 volumes:
   db-data:

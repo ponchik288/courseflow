@@ -15,7 +15,8 @@ export function startSession(res: Response, userId: string) {
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    // Вмикається, коли застосунок розміщено за HTTPS; локально він працює за HTTP.
+    secure: process.env.COOKIE_SECURE === 'true',
     maxAge: WEEK_MS,
   })
 }

@@ -5,6 +5,9 @@
   "scripts": {
     "test": "vitest run",
     "dev": "tsx watch --env-file=.env src/index.ts",
+    "start": "tsx src/index.ts",
+    "seed": "tsx --env-file=.env src/seed/index.ts",
+    "e2e:server": "tsx src/test/e2e-server.ts",
     "typecheck": "tsc",
     "db:migrate": "prisma migrate dev",
     "test:unit": "vitest run --project unit",

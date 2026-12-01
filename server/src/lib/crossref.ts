@@ -38,7 +38,8 @@ export class ExternalServiceError extends Error {}
 /** Публікацію з таким DOI не знайдено. */
 export class NotFoundError extends Error {}
 
-const API = 'https://api.crossref.org/works'
+/** Адресу можна замінити змінною середовища: наскрізні тести підставляють локальну заглушку. */
+const API = process.env.CROSSREF_URL ?? 'https://api.crossref.org/works'
 const TIMEOUT_MS = 8000
 const FIELDS = 'DOI,URL,type,title,author,issued,container-title,volume,issue,page,publisher,publisher-location'
 

@@ -1,3 +1,4 @@
+import path from 'node:path'
 import cookieParser from 'cookie-parser'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { ZodError } from 'zod'
@@ -18,6 +19,22 @@ export function createApp() {
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Не знайдено' })
   })
+
+  // Якщо задано теку зі зібраним клієнтом, сервер віддає і його: застосунок працює з однієї адреси.
+  // Так він запускається в Docker; під час розробки клієнт віддає Vite, і змінна не задана.
+  const clientDist = process.env.CLIENT_DIST
+  if (clientDist) {
+    const index = path.resolve(clientDist, 'index.html')
+    // Файли в assets мають хеш у назві, тому їх можна кешувати надовго.
+    app.use('/assets', express.static(path.resolve(clientDist, 'assets'), { immutable: true, maxAge: '1y' }))
+    app.use(express.static(clientDist, { index: false }))
+    // Решту адрес обробляє маршрутизатор клієнта, тому на них віддається та сама сторінка.
+    app.use((req, res, next) => {
+      if (req.method !== 'GET') return next()
+      res.setHeader('Cache-Control', 'no-cache')
+      res.sendFile(index)
+    })
+  }
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof ZodError) {
