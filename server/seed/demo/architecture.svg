@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="330" viewBox="0 0 900 330" font-family="Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f2430" />
+    </marker>
+  </defs>
+  <rect width="900" height="330" fill="#ffffff" />
+
+  <g fill="#f4f5fb" stroke="#1f2430" stroke-width="2">
+    <rect x="30" y="100" width="220" height="130" rx="10" />
+    <rect x="340" y="100" width="220" height="130" rx="10" />
+    <rect x="650" y="100" width="220" height="130" rx="10" />
+  </g>
+
+  <g text-anchor="middle" fill="#1f2430">
+    <text x="140" y="150" font-size="20" font-weight="bold">Клієнт</text>
+    <text x="140" y="180" font-size="15">React, TypeScript</text>
+    <text x="140" y="203" font-size="15">сторінки у браузері</text>
+
+    <text x="450" y="150" font-size="20" font-weight="bold">Сервер</text>
+    <text x="450" y="180" font-size="15">Node.js, Express</text>
+    <text x="450" y="203" font-size="15">правила й перевірки</text>
+
+    <text x="760" y="150" font-size="20" font-weight="bold">База даних</text>
+    <text x="760" y="180" font-size="15">PostgreSQL</text>
+    <text x="760" y="203" font-size="15">рахунки й операції</text>
+
+    <text x="295" y="140" font-size="14">HTTP, JSON</text>
+    <text x="605" y="140" font-size="14">SQL</text>
+  </g>
+
+  <g stroke="#1f2430" stroke-width="2" fill="none" marker-end="url(#arrow)" marker-start="url(#arrow)">
+    <line x1="254" y1="165" x2="336" y2="165" />
+    <line x1="564" y1="165" x2="646" y2="165" />
+  </g>
+</svg>

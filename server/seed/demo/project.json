@@ -1,0 +1,95 @@
+{
+  "user": {
+    "name": "Демо Студент",
+    "email": "demo@courseflow.test",
+    "password": "demo-courseflow-2026"
+  },
+  "project": {
+    "topic": "Розробка вебзастосунку для обліку особистих фінансів",
+    "type": "COURSEWORK",
+    "deadlineInDays": 6,
+    "university": "Львівський національний університет імені Івана Франка",
+    "faculty": "електроніки та компʼютерних технологій",
+    "department": "системного проєктування",
+    "supervisor": "Керівник К. К.",
+    "supervisorTitle": "доц., канд. техн. наук",
+    "student": "Студент Демо Демович",
+    "studentGroup": "ФЕІ-00",
+    "targetPages": 12,
+    "defenseMinutes": 7
+  },
+  "sources": [
+    {
+      "key": "react",
+      "type": "WEBSITE",
+      "title": "React : The library for web and native user interfaces",
+      "url": "https://react.dev",
+      "accessedAt": "2026-11-20"
+    },
+    {
+      "key": "express",
+      "type": "WEBSITE",
+      "title": "Express : Node.js web application framework",
+      "url": "https://expressjs.com",
+      "accessedAt": "2026-11-20"
+    },
+    {
+      "key": "postgres",
+      "type": "WEBSITE",
+      "title": "PostgreSQL 17 Documentation",
+      "container": "PostgreSQL Global Development Group",
+      "url": "https://www.postgresql.org/docs/17/",
+      "accessedAt": "2026-11-21"
+    },
+    {
+      "key": "fielding",
+      "type": "ARTICLE",
+      "title": "Principled design of the modern Web architecture",
+      "authors": ["Fielding R. T.", "Taylor R. N."],
+      "year": 2002,
+      "container": "ACM Transactions on Internet Technology",
+      "volume": "2",
+      "issue": "2",
+      "pages": "115–150",
+      "doi": "10.1145/514183.514185"
+    },
+    {
+      "key": "fowler",
+      "type": "BOOK",
+      "title": "Patterns of Enterprise Application Architecture",
+      "authors": ["Fowler M."],
+      "year": 2002,
+      "city": "Boston",
+      "publisher": "Addison-Wesley",
+      "pages": "533"
+    }
+  ],
+  "sections": {
+    "ABSTRACT": "abstract.md",
+    "ABSTRACT_EN": "abstract_en.md",
+    "GLOSSARY": "glossary.md",
+    "INTRO": "intro.md",
+    "1.1": "1.1.md",
+    "1.2": "1.2.md",
+    "2.1": "2.1.md",
+    "2.2": "2.2.md",
+    "3.1": "3.1.md",
+    "3.2": "3.2.md",
+    "4.1": "4.1.md",
+    "4.2": "4.2.md"
+  },
+  "completed": ["GLOSSARY", "INTRO", "1.1", "1.2", "2.1", "2.2", "3.1"],
+  "plan": true,
+  "tasks": [
+    { "title": "Показати керівникові перший і другий розділи", "dueInDays": -2, "done": true },
+    { "title": "Узгодити з керівником дату попереднього перегляду", "dueInDays": 2 },
+    { "title": "Надрукувати й зшити роботу", "dueInDays": 5 }
+  ],
+  "slides": "template",
+  "questions": "template",
+  "rehearsals": [512, 468, 431],
+  "history": {
+    "startedDaysAgo": 12,
+    "progress": [0, 2, 4, 4, 9, 14, 14, 21, 27, 33, 33, 41]
+  }
+}
