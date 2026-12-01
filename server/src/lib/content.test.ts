@@ -23,7 +23,7 @@ describe('isDocument', () => {
 
 describe('analyzeContent', () => {
   it('повертає нулі для порожнього або некоректного вмісту', () => {
-    const empty = { charCount: 0, wordCount: 0, figureCount: 0, tableCount: 0, listingCount: 0 }
+    const empty = { charCount: 0, wordCount: 0, figureCount: 0, tableCount: 0, listingCount: 0, citedSources: [] }
     expect(analyzeContent(null)).toEqual(empty)
     expect(analyzeContent(doc())).toEqual(empty)
     expect(analyzeContent({ type: 'paragraph', content: [text('не документ')] })).toEqual(empty)

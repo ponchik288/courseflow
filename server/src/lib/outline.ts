@@ -75,6 +75,12 @@ export function buildOutline<T extends FlatSection>(sections: T[]): OutlineNode<
   })
 }
 
+/** Розділи в порядку читання: спершу сам розділ, потім його підрозділи. */
+export function readingOrder<T extends FlatSection>(sections: T[]): OutlineNode<T>[] {
+  const flatten = (nodes: OutlineNode<T>[]): OutlineNode<T>[] => nodes.flatMap((node) => [node, ...flatten(node.children)])
+  return flatten(buildOutline(sections))
+}
+
 /** Шукає вузол у дереві за ідентифікатором. */
 export function findNode<T extends FlatSection>(nodes: OutlineNode<T>[], id: string): OutlineNode<T> | null {
   for (const node of nodes) {

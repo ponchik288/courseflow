@@ -7,6 +7,7 @@ import { buildOutline, calcProgress } from '../lib/outline'
 import { COURSEWORK_TEMPLATE, type TemplateNode } from '../lib/template'
 import { imagesRouter } from './images'
 import { sectionsRouter } from './sections'
+import { sourcesRouter } from './sources'
 
 const topicField = z.string().trim().min(5, 'Тема має містити щонайменше 5 символів')
 const typeField = z.enum(['COURSEWORK', 'BACHELOR', 'MASTER'])
@@ -33,6 +34,7 @@ const updateSchema = z
     supervisor: textField,
     deadline: deadlineField,
     archived: z.boolean(),
+    sourceOrder: z.enum(['CITATION', 'ALPHABET']),
   })
   .partial()
 
@@ -154,3 +156,4 @@ async function requireOwnedProject(req: Request, res: Response, next: NextFuncti
 
 projectsRouter.use('/:id/sections', requireOwnedProject, sectionsRouter)
 projectsRouter.use('/:id/images', requireOwnedProject, imagesRouter)
+projectsRouter.use('/:id/sources', requireOwnedProject, sourcesRouter)

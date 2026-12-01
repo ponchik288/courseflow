@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { prisma } from '../db'
 import { captionNumbering } from '../lib/captions'
+import { citationContext } from '../lib/citations'
 import { analyzeContent, isDocument } from '../lib/content'
 import { buildOutline, findNode, sectionDepth } from '../lib/outline'
 
@@ -45,6 +46,7 @@ const outlineSelect = {
   figureCount: true,
   tableCount: true,
   listingCount: true,
+  citedSources: true,
 } as const
 
 /**
@@ -63,11 +65,16 @@ sectionsRouter.get('/:sectionId', async (req, res) => {
     res.status(404).json({ error: 'Розділ не знайдено' })
     return
   }
-  const sections = await prisma.section.findMany({ where: { projectId }, select: outlineSelect })
+  const [sections, sources, project] = await Promise.all([
+    prisma.section.findMany({ where: { projectId }, select: outlineSelect }),
+    prisma.source.findMany({ where: { projectId }, select: { id: true, title: true, authors: true, createdAt: true } }),
+    prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { sourceOrder: true } }),
+  ])
   const node = findNode(buildOutline(sections), sectionId)
   res.json({
     section: { ...section, number: node?.number ?? null },
     numbering: captionNumbering(sections, sectionId),
+    citations: citationContext(sections, sources, sectionId, project.sourceOrder),
   })
 })
 

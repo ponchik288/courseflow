@@ -13,6 +13,8 @@ export interface ContentStats {
   figureCount: number
   tableCount: number
   listingCount: number
+  /** Ідентифікатори джерел, на які посилається текст, у порядку першої появи. */
+  citedSources: string[]
 }
 
 const CAPTION_FIELDS: Record<string, 'figureCount' | 'tableCount' | 'listingCount'> = {
@@ -32,7 +34,14 @@ export function isDocument(value: unknown): value is ContentNode {
  * тому оцінка обсягу роботи та нумерація підписів не потребують повторного читання текстів.
  */
 export function analyzeContent(content: unknown): ContentStats {
-  const stats: ContentStats = { charCount: 0, wordCount: 0, figureCount: 0, tableCount: 0, listingCount: 0 }
+  const stats: ContentStats = {
+    charCount: 0,
+    wordCount: 0,
+    figureCount: 0,
+    tableCount: 0,
+    listingCount: 0,
+    citedSources: [],
+  }
   if (!isDocument(content)) return stats
 
   // Фрагменти тексту в порядку читання; межі блоків позначаються пробілом,
@@ -49,8 +58,18 @@ export function analyzeContent(content: unknown): ContentStats {
       const field = CAPTION_FIELDS[String(node.attrs?.kind)]
       if (field) stats[field] += 1
     }
-    for (const child of node.content ?? []) visit(child)
-    parts.push(' ')
+    if (node.type === 'citation' && Array.isArray(node.attrs?.sourceIds)) {
+      for (const id of node.attrs.sourceIds) {
+        if (typeof id === 'string' && !stats.citedSources.includes(id)) stats.citedSources.push(id)
+      }
+    }
+    if (node.content) {
+      for (const child of node.content) visit(child)
+      parts.push(' ')
+    } else if (node.type === 'hardBreak') {
+      // Рядковий елемент без вмісту (посилання на джерело) слів не розділяє, а перенос рядка — так.
+      parts.push(' ')
+    }
   }
 
   visit(content)

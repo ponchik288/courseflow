@@ -13,6 +13,19 @@ enum ProjectType {
   MASTER
 }
 
+enum SourceType {
+  ARTICLE
+  BOOK
+  WEBSITE
+  OTHER
+}
+
+/// Порядок джерел у списку: за першим згадуванням у тексті або за алфавітом.
+enum SourceOrder {
+  CITATION
+  ALPHABET
+}
+
 enum SectionKind {
   TITLE_PAGE
   ABSTRACT
@@ -40,23 +53,23 @@ model User {
 }
 
 model Project {
-  id         String      @id @default(cuid())
-  userId     String
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  topic      String
-  type       ProjectType @default(COURSEWORK)
-  university String      @default("")
-  faculty    String      @default("")
-  supervisor String      @default("")
-  deadline   DateTime?
-  archived   Boolean     @default(false)
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
-  sections   Section[]
-  sources    Source[]
-  tasks      Task[]
-  notes      Note[]
-  images     Image[]
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic       String
+  type        ProjectType @default(COURSEWORK)
+  university  String      @default("")
+  faculty     String      @default("")
+  supervisor  String      @default("")
+  deadline    DateTime?
+  archived    Boolean     @default(false)
+  sourceOrder SourceOrder @default(CITATION)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  sections    Section[]
+  sources     Source[]
+  tasks       Task[]
+  images      Image[]
 
   @@index([userId])
   @@map("projects")
@@ -86,8 +99,9 @@ model Section {
   figureCount  Int         @default(0)
   tableCount   Int         @default(0)
   listingCount Int         @default(0)
+  // Ідентифікатори джерел, на які посилається текст розділу, у порядку першої появи
+  citedSources String[]    @default([])
   updatedAt    DateTime    @updatedAt
-  citations    Citation[]
 
   @@index([projectId, parentId, position])
   @@map("sections")
@@ -107,32 +121,32 @@ model Image {
 }
 
 model Source {
-  id        String     @id @default(cuid())
-  projectId String
-  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  title     String
-  authors   String     @default("")
-  year      Int?
-  doi       String?
-  url       String?
-  publisher String     @default("")
-  note      String     @default("")
-  createdAt DateTime   @default(now())
-  citations Citation[]
+  id         String     @id @default(cuid())
+  projectId  String
+  project    Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type       SourceType @default(OTHER)
+  title      String
+  // Автори у вигляді «Прізвище І. Б.»
+  authors    String[]   @default([])
+  year       Int?
+  // Журнал, збірник або назва сайту
+  container  String     @default("")
+  volume     String     @default("")
+  issue      String     @default("")
+  // Діапазон сторінок статті («12–20») або загальна кількість сторінок книги («320»)
+  pages      String     @default("")
+  city       String     @default("")
+  publisher  String     @default("")
+  doi        String?
+  url        String?
+  // Дата звернення до електронного ресурсу
+  accessedAt DateTime?
+  note       String     @default("")
+  createdAt  DateTime   @default(now())
 
   @@unique([projectId, doi])
+  @@index([projectId])
   @@map("sources")
-}
-
-model Citation {
-  id        String  @id @default(cuid())
-  sectionId String
-  section   Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  sourceId  String
-  source    Source  @relation(fields: [sourceId], references: [id], onDelete: Cascade)
-
-  @@unique([sectionId, sourceId])
-  @@map("citations")
 }
 
 model Task {
@@ -145,14 +159,4 @@ model Task {
   createdAt DateTime  @default(now())
 
   @@map("tasks")
-}
-
-model Note {
-  id        String   @id @default(cuid())
-  projectId String
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  text      String
-  createdAt DateTime @default(now())
-
-  @@map("notes")
 }
