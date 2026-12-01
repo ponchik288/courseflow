@@ -1,20 +1,23 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { EditorContent, useEditor, useEditorState, type JSONContent } from '@tiptap/react'
 import { Check, CloudOff, Lightbulb, LoaderCircle } from 'lucide-react'
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import {
   api,
   uploadImage,
   type CaptionCounts,
   type CaptionNumbering,
+  type CitationContext,
   type OutlineNode,
   type SectionDetails,
   type SectionResponse,
 } from '../api'
 import { ErrorState, ErrorText, Skeleton } from '../components/ui'
 import { plural } from '../format'
-import { useToggleSection } from '../queries'
+import { useSources, useToggleSection } from '../queries'
 import { formatPages } from '../sections'
+import { insertCitation, selectedCitation, setCitationContext } from './citation'
+import { CitationDialog } from './CitationDialog'
 import { countCaptions, editorExtensions, insertFigure } from './extensions'
 import './paper.css'
 import { Toolbar } from './Toolbar'
@@ -75,17 +78,22 @@ function LoadedEditor({
   projectId,
   section,
   numbering,
+  citations,
   node,
 }: {
   projectId: string
   section: SectionDetails
   numbering: CaptionNumbering | null
+  citations: CitationContext
   node: OutlineNode
 }) {
   const queryClient = useQueryClient()
   const toggle = useToggleSection(projectId)
+  const sources = useSources(projectId)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<unknown>(null)
+  /** undefined — вікно посилань закрите; null — нове посилання; обʼєкт — редагування наявного. */
+  const [citing, setCiting] = useState<{ sourceIds: string[]; pages: string } | null | undefined>(undefined)
 
   const autosave = useAutosave(async (content: JSONContent) => {
     await api(`/projects/${projectId}/sections/${section.id}`, { method: 'PATCH', body: { content } })
@@ -114,6 +122,26 @@ function LoadedEditor({
       }
     },
   })
+
+  // Дані для нумерації приходять разом із розділом, але бібліотека могла змінитися, поки
+  // розділ відкритий: видалені джерела прибираємо, нові додаємо в кінець списку.
+  const citationContext = useMemo<CitationContext>(() => {
+    const library = sources.data
+    if (!library) return citations
+    const alive = library.sources.map((source) => source.id)
+    if (citations.mode === 'ALPHABET') return { mode: 'ALPHABET', before: [], rest: alive }
+    const known = new Set([...citations.before, ...citations.rest])
+    const exists = (id: string) => alive.includes(id)
+    return {
+      mode: 'CITATION',
+      before: citations.before.filter(exists),
+      rest: [...citations.rest.filter(exists), ...alive.filter((id) => !known.has(id))],
+    }
+  }, [citations, sources.data])
+
+  useEffect(() => {
+    setCitationContext(editor, citationContext)
+  }, [editor, citationContext])
 
   async function onPickImage(file: File) {
     setUploadError(null)
@@ -148,7 +176,12 @@ function LoadedEditor({
       )}
 
       <div className="sticky top-16 z-10 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-surface px-2 py-1.5 shadow-card">
-        <Toolbar editor={editor} uploading={uploading} onPickImage={onPickImage} />
+        <Toolbar
+          editor={editor}
+          uploading={uploading}
+          onPickImage={onPickImage}
+          onCite={() => setCiting(selectedCitation(editor))}
+        />
         <SaveBadge status={autosave.status} onRetry={() => void autosave.flush()} />
       </div>
       {uploadError !== null && (
@@ -165,6 +198,17 @@ function LoadedEditor({
           <EditorContent editor={editor} />
         </div>
       </div>
+
+      <CitationDialog
+        open={citing !== undefined}
+        projectId={projectId}
+        initial={citing ?? null}
+        onClose={() => setCiting(undefined)}
+        onInsert={(sourceIds, pages) => {
+          insertCitation(editor, sourceIds, pages)
+          setCiting(undefined)
+        }}
+      />
 
       <div className="mx-auto mt-4 flex max-w-[794px] flex-wrap items-center justify-between gap-3 text-sm text-muted">
         <p>
@@ -215,6 +259,7 @@ export function SectionEditor({ projectId, node }: { projectId: string; node: Ou
       projectId={projectId}
       section={detail.data.section}
       numbering={detail.data.numbering}
+      citations={detail.data.citations}
       node={node}
     />
   )

@@ -6,6 +6,7 @@ import { Selection } from '@tiptap/pm/state'
 import { mergeAttributes, Node as TiptapNode, type Editor, type JSONContent } from '@tiptap/react'
 import { StarterKit } from '@tiptap/starter-kit'
 import type { CaptionCounts, CaptionKind } from '../api'
+import { Citation } from './citation'
 
 const CELL_CONTENT = '(paragraph | bulletList | orderedList)+'
 
@@ -76,6 +77,7 @@ export const editorExtensions = [
     link: { openOnClick: false, autolink: true },
   }),
   Caption,
+  Citation,
   Image.configure({ allowBase64: false }),
   Table.configure({ resizable: false }),
   TableRow,

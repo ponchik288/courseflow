@@ -214,3 +214,26 @@
   content: attr(data-placeholder);
   pointer-events: none;
 }
+
+/*
+ * Посилання на джерела. Текст «[3]» приходить з атрибута data-label, який редактор
+ * обчислює за порядком джерел у списку (див. citation.ts).
+ */
+.paper-sheet .ProseMirror span[data-citation] {
+  border-radius: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.paper-sheet .ProseMirror span[data-citation]::after {
+  content: attr(data-label);
+}
+
+.paper-sheet .ProseMirror span[data-citation][data-broken]::after {
+  color: #c02626;
+}
+
+.paper-sheet .ProseMirror span[data-citation].ProseMirror-selectednode {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  outline: 1px solid var(--accent);
+}

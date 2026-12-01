@@ -16,7 +16,7 @@ export interface Stage {
  */
 export const STAGES: Stage[] = [
   { path: 'outline', title: 'Структура', hint: 'Розділи за вимогами факультету', icon: ListTree, ready: true },
-  { path: 'sources', title: 'Література', hint: 'Пошук джерел і бібліографія', icon: BookOpen, ready: false },
+  { path: 'sources', title: 'Література', hint: 'Пошук джерел і бібліографія', icon: BookOpen, ready: true },
   { path: 'editor', title: 'Написання', hint: 'Текст, рисунки, таблиці, лістинги', icon: PenLine, ready: true },
   { path: 'review', title: 'Перевірка', hint: 'Готовність за правилами оформлення', icon: ClipboardCheck, ready: false },
   { path: 'export', title: 'Експорт', hint: 'Документ Word для друку', icon: FileDown, ready: false },

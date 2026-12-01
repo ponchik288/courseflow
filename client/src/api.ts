@@ -54,6 +54,63 @@ export interface ProjectSummary {
   archived: boolean
   progress: number
   sourcesCount: number
+  sourceOrder: SourceOrder
+}
+
+export type SourceOrder = 'CITATION' | 'ALPHABET'
+export type SourceType = 'ARTICLE' | 'BOOK' | 'WEBSITE' | 'OTHER'
+
+export const SOURCE_TYPES: Record<SourceType, string> = {
+  ARTICLE: 'Стаття',
+  BOOK: 'Книга',
+  WEBSITE: 'Електронний ресурс',
+  OTHER: 'Інше',
+}
+
+/** Поля джерела, які заповнює користувач або повертає пошук. */
+export interface SourceFields {
+  type: SourceType
+  title: string
+  /** Автори у вигляді «Прізвище І. Б.». */
+  authors: string[]
+  year: number | null
+  container: string
+  volume: string
+  issue: string
+  pages: string
+  city: string
+  publisher: string
+  doi: string | null
+  url: string | null
+}
+
+export interface Source extends SourceFields {
+  id: string
+  accessedAt: string | null
+  note: string
+  /** Номер у списку використаних джерел. */
+  number: number
+  /** Готовий бібліографічний опис за ДСТУ 8302:2015. */
+  reference: string
+  /** Розділи, в тексті яких є посилання на джерело. */
+  citedIn: Pick<OutlineNode, 'id' | 'kind' | 'number' | 'title'>[]
+}
+
+export interface SourcesResponse {
+  order: SourceOrder
+  sources: Source[]
+}
+
+/** Результат пошуку в Crossref; existingId заповнений, якщо публікація вже є в бібліотеці. */
+export interface FoundSource extends SourceFields {
+  existingId: string | null
+}
+
+/** Дані для нумерації посилань у редакторі, див. server/src/lib/citations.ts. */
+export interface CitationContext {
+  mode: SourceOrder
+  before: string[]
+  rest: string[]
 }
 
 export interface OutlineNode {
@@ -94,6 +151,7 @@ export interface SectionDetails {
 export interface SectionResponse {
   section: SectionDetails
   numbering: CaptionNumbering | null
+  citations: CitationContext
 }
 
 /** Завантажує зображення для рисунка й повертає адресу, за якою воно доступне. */

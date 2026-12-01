@@ -6,6 +6,7 @@ import {
   Italic,
   List,
   ListOrdered,
+  Quote,
   Redo2,
   Table as TableIcon,
   Underline,
@@ -63,10 +64,13 @@ export function Toolbar({
   editor,
   uploading,
   onPickImage,
+  onCite,
 }: {
   editor: Editor
   uploading: boolean
   onPickImage: (file: File) => void
+  /** Відкриває вибір джерел для посилання. */
+  onCite: () => void
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   // Панель перемальовується лише тоді, коли змінюється щось із цього списку, а не на кожне натискання клавіші.
@@ -79,6 +83,7 @@ export function Toolbar({
       bulletList: current.isActive('bulletList'),
       orderedList: current.isActive('orderedList'),
       inTable: current.isActive('table'),
+      citation: current.isActive('citation'),
       canUndo: current.can().undo(),
       canRedo: current.can().redo(),
     }),
@@ -110,6 +115,12 @@ export function Toolbar({
         onClick={() => chain().toggleOrderedList().run()}
       />
       <Divider />
+      <ToolButton
+        label={state.citation ? 'Змінити посилання на джерело' : 'Посилання на джерело'}
+        icon={Quote}
+        active={state.citation}
+        onClick={onCite}
+      />
       <ToolButton label="Вставити таблицю з підписом" icon={TableIcon} onClick={() => insertTable(editor)} />
       <ToolButton
         label="Вставити рисунок з підписом"

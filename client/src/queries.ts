@@ -1,5 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type OutlineNode, type ProjectDetails, type ProjectSummary } from './api'
+import {
+  api,
+  type FoundSource,
+  type OutlineNode,
+  type ProjectDetails,
+  type ProjectSummary,
+  type SourceOrder,
+  type SourcesResponse,
+} from './api'
 import { reorderOutline } from './sections'
 
 /** Усі роботи користувача. Ключ ['projects'] є префіксом для ключів окремих робіт. */
@@ -98,4 +106,48 @@ export function useStructureMutations(projectId: string | undefined) {
   })
 
   return { create, rename, remove, reorder }
+}
+
+/** Бібліотека джерел роботи в порядку списку використаних джерел. */
+export function useSources(projectId: string | undefined) {
+  return useQuery({
+    queryKey: ['projects', projectId, 'sources'],
+    queryFn: () => api<SourcesResponse>(`/projects/${projectId}/sources`),
+    enabled: Boolean(projectId),
+  })
+}
+
+/** Зміни бібліотеки джерел. Після кожної оновлюється і список джерел, і лічильник на огляді роботи. */
+export function useSourceMutations(projectId: string | undefined) {
+  const queryClient = useQueryClient()
+  const base = `/projects/${projectId}/sources`
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['projects'] })
+
+  const add = useMutation({
+    mutationFn: (body: Record<string, unknown>) => api(base, { method: 'POST', body }),
+    onSuccess: refresh,
+  })
+  const addByDoi = useMutation({
+    mutationFn: (doi: string) => api(`${base}/doi`, { method: 'POST', body: { doi } }),
+    onSuccess: refresh,
+  })
+  const update = useMutation({
+    mutationFn: ({ id, ...body }: { id: string } & Record<string, unknown>) =>
+      api(`${base}/${id}`, { method: 'PATCH', body }),
+    onSuccess: refresh,
+  })
+  const remove = useMutation({
+    mutationFn: (id: string) => api(`${base}/${id}`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  })
+  const search = useMutation({
+    mutationFn: async (query: string) =>
+      (await api<{ results: FoundSource[] }>(`${base}/search?q=${encodeURIComponent(query)}`)).results,
+  })
+  const setOrder = useMutation({
+    mutationFn: (sourceOrder: SourceOrder) => api(`/projects/${projectId}`, { method: 'PATCH', body: { sourceOrder } }),
+    onSuccess: refresh,
+  })
+
+  return { add, addByDoi, update, remove, search, setOrder }
 }
