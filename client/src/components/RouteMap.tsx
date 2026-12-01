@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
 import { STAGES } from '../stages'
-import { Badge } from './ui'
 
 /**
  * Схема маршруту на огляді роботи: станції-етапи, зʼєднані лінією.
@@ -30,7 +29,6 @@ export function RouteMap({ projectId }: { projectId: string }) {
               </span>
               <span className="mt-0.5 block text-xs text-muted">{stage.hint}</span>
             </span>
-            {!stage.ready && <Badge>скоро</Badge>}
           </Link>
         </li>
       ))}

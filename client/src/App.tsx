@@ -6,7 +6,6 @@ import { Logo } from './components/Logo'
 import { ProjectSkeleton } from './components/ProjectState'
 import { ErrorState } from './components/ui'
 import { AuthPage } from './pages/AuthPage'
-import { ComingSoon } from './pages/ComingSoon'
 import { Dashboard } from './pages/Dashboard'
 import { DefensePage } from './pages/DefensePage'
 import { ExportPage } from './pages/ExportPage'
@@ -73,7 +72,6 @@ export default function App() {
         <Route path="/projects/:id/defense" element={<DefensePage />} />
         <Route path="/projects/:id/editor" element={editorElement} />
         <Route path="/projects/:id/editor/:sectionId" element={editorElement} />
-        <Route path="/projects/:id/:section" element={<ComingSoon />} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>

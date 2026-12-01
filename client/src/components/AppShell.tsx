@@ -19,7 +19,7 @@ import { CommandPalette } from './CommandPalette'
 import { Logo } from './Logo'
 import { iconButtonClass } from './styles'
 import { ThemeToggle } from './ThemeToggle'
-import { Modal, SoonTag } from './ui'
+import { Modal } from './ui'
 
 const GLOBAL_PAGE_TITLES: Record<string, string> = {
   '/projects/new': 'Нова робота',
@@ -30,14 +30,12 @@ function NavItem({
   to,
   icon: Icon,
   end = false,
-  soon = false,
   onNavigate,
   children,
 }: {
   to: string
   icon: LucideIcon
   end?: boolean
-  soon?: boolean
   onNavigate: () => void
   children: ReactNode
 }) {
@@ -54,7 +52,6 @@ function NavItem({
     >
       <Icon size={17} className="shrink-0" aria-hidden="true" />
       <span className="truncate">{children}</span>
-      {soon && <SoonTag />}
     </NavLink>
   )
 }
@@ -86,7 +83,6 @@ function RouteNav({ projectId, onNavigate }: { projectId: string; onNavigate: ()
                   {index + 1}
                 </span>
                 <span className={`truncate ${isActive ? 'marker font-bold' : 'font-medium'}`}>{stage.title}</span>
-                {!stage.ready && <SoonTag />}
               </>
             )}
           </NavLink>
@@ -142,12 +138,7 @@ function Sidebar({
             <p className="px-2 pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-muted">Маршрут</p>
             <RouteNav projectId={projectId} onNavigate={onNavigate} />
             <p className="px-2 pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-muted">Інструменти</p>
-            <NavItem
-              to={`/projects/${projectId}/${TASKS_PAGE.path}`}
-              icon={ListChecks}
-              soon={!TASKS_PAGE.ready}
-              onNavigate={onNavigate}
-            >
+            <NavItem to={`/projects/${projectId}/${TASKS_PAGE.path}`} icon={ListChecks} onNavigate={onNavigate}>
               {TASKS_PAGE.title}
             </NavItem>
           </>

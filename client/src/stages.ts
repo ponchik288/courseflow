@@ -6,8 +6,6 @@ export interface Stage {
   title: string
   hint: string
   icon: LucideIcon
-  /** false — сторінка етапу ще не реалізована й показує заглушку. */
-  ready: boolean
 }
 
 /**
@@ -15,16 +13,16 @@ export interface Stage {
  * Цей список — єдине джерело для бічного меню, схеми маршруту на огляді та командної палітри.
  */
 export const STAGES: Stage[] = [
-  { path: 'outline', title: 'Структура', hint: 'Розділи за вимогами факультету', icon: ListTree, ready: true },
-  { path: 'sources', title: 'Література', hint: 'Пошук джерел і бібліографія', icon: BookOpen, ready: true },
-  { path: 'editor', title: 'Написання', hint: 'Текст, рисунки, таблиці, лістинги', icon: PenLine, ready: true },
-  { path: 'review', title: 'Перевірка', hint: 'Готовність за правилами оформлення', icon: ClipboardCheck, ready: true },
-  { path: 'export', title: 'Експорт', hint: 'Документ Word для друку', icon: FileDown, ready: true },
-  { path: 'defense', title: 'Захист', hint: 'Слайди, доповідь, запитання', icon: Presentation, ready: true },
+  { path: 'outline', title: 'Структура', hint: 'Розділи за вимогами факультету', icon: ListTree },
+  { path: 'sources', title: 'Література', hint: 'Пошук джерел і бібліографія', icon: BookOpen },
+  { path: 'editor', title: 'Написання', hint: 'Текст, рисунки, таблиці, лістинги', icon: PenLine },
+  { path: 'review', title: 'Перевірка', hint: 'Готовність за правилами оформлення', icon: ClipboardCheck },
+  { path: 'export', title: 'Експорт', hint: 'Документ Word для друку', icon: FileDown },
+  { path: 'defense', title: 'Захист', hint: 'Слайди, доповідь, запитання', icon: Presentation },
 ]
 
 /** Сторінки роботи поза маршрутом. */
-export const TASKS_PAGE = { path: 'tasks', title: 'План і темп', ready: true }
+export const TASKS_PAGE = { path: 'tasks', title: 'План і темп' }
 
 /** Назва сторінки роботи за останнім сегментом адреси. */
 export function projectPageTitle(segment: string | undefined): string | null {

@@ -97,15 +97,6 @@ export function Badge({ children, tone = 'muted' }: { children: ReactNode; tone?
   )
 }
 
-/** Позначка етапу, сторінка якого ще не реалізована. */
-export function SoonTag() {
-  return (
-    <span className="ml-auto shrink-0 rounded-full border px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-muted">
-      скоро
-    </span>
-  )
-}
-
 export function Skeleton({ className = '' }: { className?: string }) {
   return <div aria-hidden="true" className={`animate-pulse rounded-lg bg-sunken ${className}`} />
 }
