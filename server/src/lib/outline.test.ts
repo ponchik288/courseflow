@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildOutline, calcProgress, type FlatSection } from './outline'
+import { COURSEWORK_TEMPLATE, type TemplateNode } from './template'
 
 const s = (over: Partial<FlatSection> & { id: string }): FlatSection => ({
   parentId: null,
@@ -30,6 +31,38 @@ describe('buildOutline', () => {
       ['a2', '1.2'],
     ])
   })
+
+  it('підтримує третій рівень вкладеності: 1.1.1, 1.1.2', () => {
+    const tree = buildOutline([
+      s({ id: 'a' }),
+      s({ id: 'a1', parentId: 'a', kind: 'SUBSECTION' }),
+      s({ id: 'a1x', parentId: 'a1', kind: 'SUBSECTION', position: 0 }),
+      s({ id: 'a1y', parentId: 'a1', kind: 'SUBSECTION', position: 1 }),
+    ])
+    expect(tree[0].children[0].children.map((n) => n.number)).toEqual(['1.1.1', '1.1.2'])
+  })
+
+  it('позначає додатки літерами А, Б незалежно від нумерації розділів', () => {
+    const tree = buildOutline([
+      s({ id: 'ch', position: 0 }),
+      s({ id: 'app1', kind: 'APPENDIX', position: 1 }),
+      s({ id: 'app2', kind: 'APPENDIX', position: 2 }),
+    ])
+    expect(tree.map((n) => n.number)).toEqual(['1', 'А', 'Б'])
+  })
+
+  it('рахує готовність розділу за вагами його підрозділів', () => {
+    const tree = buildOutline([
+      s({ id: 'ch' }),
+      s({ id: 'ch1', parentId: 'ch', weight: 5, completed: true }),
+      s({ id: 'ch2', parentId: 'ch', weight: 15 }),
+      s({ id: 'intro', kind: 'INTRO', position: 1, weight: 9, completed: true }),
+    ])
+    expect(tree.map((n) => [n.id, n.progress])).toEqual([
+      ['ch', 25],
+      ['intro', 100],
+    ])
+  })
 })
 
 describe('calcProgress', () => {
@@ -55,5 +88,44 @@ describe('calcProgress', () => {
         s({ id: 'ch1', parentId: 'ch', weight: 10 }),
       ]),
     ).toBe(0)
+  })
+
+  it('без заданих ваг вважає розділи рівноцінними', () => {
+    expect(
+      calcProgress([
+        s({ id: 'a', completed: true }),
+        s({ id: 'b' }),
+        s({ id: 'c' }),
+        s({ id: 'd' }),
+      ]),
+    ).toBe(25)
+  })
+})
+
+describe('COURSEWORK_TEMPLATE', () => {
+  const flatten = (nodes: TemplateNode[]): TemplateNode[] =>
+    nodes.flatMap((node) => [node, ...flatten(node.children ?? [])])
+
+  it('має ваги, що в сумі дають 100', () => {
+    const total = flatten(COURSEWORK_TEMPLATE).reduce((sum, node) => sum + node.weight, 0)
+    expect(total).toBe(100)
+  })
+
+  it('містить обовʼязкові частини у порядку з вимог до курсової', () => {
+    expect(COURSEWORK_TEMPLATE.map((node) => node.kind)).toEqual([
+      'TITLE_PAGE',
+      'ABSTRACT',
+      'GLOSSARY',
+      'CONTENTS',
+      'INTRO',
+      'CHAPTER',
+      'CHAPTER',
+      'CHAPTER',
+      'CHAPTER',
+      'CONCLUSION',
+      'REPO_LINK',
+      'SOURCES',
+      'APPENDIX',
+    ])
   })
 })

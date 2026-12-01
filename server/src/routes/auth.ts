@@ -54,14 +54,12 @@ authRouter.post('/logout', (_req, res) => {
   res.status(204).end()
 })
 
+// Відсутність сесії тут не помилка, а звичайна відповідь: головну сторінку й форму входу
+// відкривають і без авторизації, тому повертаємо user: null замість статусу 401.
 authRouter.get('/me', async (req, res) => {
   const userId = readUserId(req)
   const user = userId
     ? await prisma.user.findUnique({ where: { id: userId }, select: publicUser })
     : null
-  if (!user) {
-    res.status(401).json({ error: 'Потрібна авторизація' })
-    return
-  }
   res.json({ user })
 })
