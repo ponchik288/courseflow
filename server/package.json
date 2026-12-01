@@ -6,7 +6,9 @@
     "test": "vitest run",
     "dev": "tsx watch --env-file=.env src/index.ts",
     "typecheck": "tsc",
-    "db:migrate": "prisma migrate dev"
+    "db:migrate": "prisma migrate dev",
+    "test:unit": "vitest run --project unit",
+    "test:api": "vitest run --project api"
   },
   "keywords": [],
   "author": "",
