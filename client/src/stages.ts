@@ -20,7 +20,7 @@ export const STAGES: Stage[] = [
   { path: 'editor', title: 'Написання', hint: 'Текст, рисунки, таблиці, лістинги', icon: PenLine, ready: true },
   { path: 'review', title: 'Перевірка', hint: 'Готовність за правилами оформлення', icon: ClipboardCheck, ready: true },
   { path: 'export', title: 'Експорт', hint: 'Документ Word для друку', icon: FileDown, ready: true },
-  { path: 'defense', title: 'Захист', hint: 'Слайди, доповідь, запитання', icon: Presentation, ready: false },
+  { path: 'defense', title: 'Захист', hint: 'Слайди, доповідь, запитання', icon: Presentation, ready: true },
 ]
 
 /** Сторінки роботи поза маршрутом. */

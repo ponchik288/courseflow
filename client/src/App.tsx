@@ -8,6 +8,7 @@ import { ErrorState } from './components/ui'
 import { AuthPage } from './pages/AuthPage'
 import { ComingSoon } from './pages/ComingSoon'
 import { Dashboard } from './pages/Dashboard'
+import { DefensePage } from './pages/DefensePage'
 import { ExportPage } from './pages/ExportPage'
 import { Landing } from './pages/Landing'
 import { NewProject } from './pages/NewProject'
@@ -69,6 +70,7 @@ export default function App() {
         <Route path="/projects/:id/tasks" element={<TasksPage />} />
         <Route path="/projects/:id/review" element={<ReviewPage />} />
         <Route path="/projects/:id/export" element={<ExportPage />} />
+        <Route path="/projects/:id/defense" element={<DefensePage />} />
         <Route path="/projects/:id/editor" element={editorElement} />
         <Route path="/projects/:id/editor/:sectionId" element={editorElement} />
         <Route path="/projects/:id/:section" element={<ComingSoon />} />

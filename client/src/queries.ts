@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   api,
+  type Defense,
   type FoundSource,
   type Insights,
   type OutlineNode,
@@ -173,6 +174,85 @@ export function useSetWeight(projectId: string | undefined) {
       api(`/projects/${projectId}/sections/${id}`, { method: 'PATCH', body: { weight } }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['projects'] }),
   })
+}
+
+/** План слайдів, текст доповіді, запитання комісії та репетиції. */
+export function useDefense(projectId: string | undefined) {
+  return useQuery({
+    queryKey: ['projects', projectId, 'defense'],
+    queryFn: () => api<Defense>(`/projects/${projectId}/defense`),
+    enabled: Boolean(projectId),
+  })
+}
+
+/** Зміни підготовки до захисту. Після кожної перезавантажуються лише дані цієї сторінки. */
+export function useDefenseMutations(projectId: string | undefined) {
+  const queryClient = useQueryClient()
+  const base = `/projects/${projectId}/defense`
+  const key = ['projects', projectId, 'defense']
+  const refresh = () => queryClient.invalidateQueries({ queryKey: key })
+  const post = (path: string) => (body?: unknown) => api(`${base}${path}`, { method: 'POST', body: body ?? {} })
+
+  const createSlides = useMutation({ mutationFn: (replace: boolean) => post('/slides/template')({ replace }), onSuccess: refresh })
+  const addSlide = useMutation({ mutationFn: (title: string) => post('/slides')({ title }), onSuccess: refresh })
+  const updateSlide = useMutation({
+    mutationFn: ({ id, ...body }: { id: string; title?: string; content?: string; speech?: string }) =>
+      api(`${base}/slides/${id}`, { method: 'PATCH', body }),
+    onSuccess: refresh,
+  })
+  const removeSlide = useMutation({
+    mutationFn: (id: string) => api(`${base}/slides/${id}`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  })
+  const reorderSlides = useMutation({
+    mutationFn: (ids: string[]) => post('/slides/reorder')({ ids }),
+    // Слайд лишається там, де його відпустили, не чекаючи відповіді сервера.
+    onMutate: async (ids) => {
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData<Defense>(key)
+      if (previous) {
+        const byId = new Map(previous.slides.map((slide) => [slide.id, slide]))
+        queryClient.setQueryData<Defense>(key, { ...previous, slides: ids.flatMap((id) => byId.get(id) ?? []) })
+      }
+      return { previous }
+    },
+    onError: (_error, _ids, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous)
+    },
+    onSettled: refresh,
+  })
+
+  const addTypicalQuestions = useMutation({ mutationFn: () => post('/questions/template')(), onSuccess: refresh })
+  const addQuestion = useMutation({ mutationFn: (text: string) => post('/questions')({ text }), onSuccess: refresh })
+  const updateQuestion = useMutation({
+    mutationFn: ({ id, ...body }: { id: string; answer?: string; prepared?: boolean }) =>
+      api(`${base}/questions/${id}`, { method: 'PATCH', body }),
+    onSuccess: refresh,
+  })
+  const removeQuestion = useMutation({
+    mutationFn: (id: string) => api(`${base}/questions/${id}`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  })
+
+  const saveRehearsal = useMutation({ mutationFn: (seconds: number) => post('/rehearsals')({ seconds }), onSuccess: refresh })
+  const setMinutes = useMutation({
+    mutationFn: (defenseMinutes: number) => api(`/projects/${projectId}`, { method: 'PATCH', body: { defenseMinutes } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['projects'] }),
+  })
+
+  return {
+    createSlides,
+    addSlide,
+    updateSlide,
+    removeSlide,
+    reorderSlides,
+    addTypicalQuestions,
+    addQuestion,
+    updateQuestion,
+    removeQuestion,
+    saveRehearsal,
+    setMinutes,
+  }
 }
 
 /** Зауваження автоматичної перевірки готовності. */

@@ -44,6 +44,14 @@ export function formatDate(iso: string, now: Date = new Date()): string {
   })
 }
 
+/** «2 грудня, 00:50» за місцевим часом — для подій із точним часом, наприклад репетицій. */
+export function formatDateTime(iso: string): string {
+  const moment = new Date(iso)
+  const day = moment.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' })
+  const time = moment.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })
+  return `${day}, ${time}`
+}
+
 /** «14 груд.» — коротка дата для осей графіка й таблиць. */
 export function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short', timeZone: 'UTC' })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OutlineNode } from './api'
-import { decimal, shortDate, todayIso } from './format'
+import { decimal, formatDateTime, shortDate, todayIso } from './format'
 import { formatVolume, nodeChars, nodeWeight } from './sections'
 
 const node = (over: Partial<OutlineNode>): OutlineNode => ({
@@ -27,6 +27,10 @@ describe('дати й числа', () => {
   it('повертає сьогоднішній день за місцевим часом', () => {
     expect(todayIso(new Date(2026, 11, 1, 23, 59))).toBe('2026-12-01')
     expect(todayIso(new Date(2027, 0, 5, 0, 1))).toBe('2027-01-05')
+  })
+
+  it('показує дату й час події за місцевим часом', () => {
+    expect(formatDateTime(new Date(2026, 11, 2, 0, 50).toISOString())).toBe('2 грудня, 00:50')
   })
 
   it('пише дробові числа з комою', () => {

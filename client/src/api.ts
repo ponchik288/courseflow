@@ -70,6 +70,8 @@ export interface ProjectSummary {
   city: string
   /** Рік на титульній сторінці; null — рік терміну здачі або поточний. */
   year: number | null
+  /** Скільки хвилин відведено на доповідь під час захисту. */
+  defenseMinutes: number
 }
 
 export type SourceOrder = 'CITATION' | 'ALPHABET'
@@ -192,6 +194,42 @@ export interface Advice {
 export interface Insights {
   pace: Pace
   advice: Advice[]
+}
+
+/** Слайд презентації з текстом доповіді до нього. */
+export interface DefenseSlide {
+  id: string
+  title: string
+  /** Що показати на слайді. */
+  content: string
+  /** Що сказати, поки слайд на екрані. */
+  speech: string
+  words: number
+  seconds: number
+}
+
+export interface DefenseQuestion {
+  id: string
+  text: string
+  answer: string
+  /** Відповідь уже відпрацьовано. */
+  prepared: boolean
+}
+
+export interface Rehearsal {
+  id: string
+  seconds: number
+  limitSeconds: number
+  createdAt: string
+}
+
+/** Підготовка до захисту, див. server/src/routes/defense.ts. */
+export interface Defense {
+  minutes: number
+  wordsPerMinute: number
+  slides: DefenseSlide[]
+  questions: DefenseQuestion[]
+  rehearsals: Rehearsal[]
 }
 
 export type Severity = 'error' | 'warning' | 'note'
