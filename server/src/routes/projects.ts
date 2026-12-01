@@ -9,6 +9,7 @@ import { buildOutline, calcProgress, readingOrder, sectionLabel } from '../lib/o
 import { buildPace } from '../lib/pace'
 import { progressSelect, recordProgress } from '../lib/progressLog'
 import { COURSEWORK_TEMPLATE, type TemplateNode } from '../lib/template'
+import { exportRouter } from './export'
 import { imagesRouter } from './images'
 import { sectionsRouter } from './sections'
 import { sourcesRouter } from './sources'
@@ -46,6 +47,19 @@ const updateSchema = z
     archived: z.boolean(),
     sourceOrder: z.enum(['CITATION', 'ALPHABET']),
     targetPages: targetPagesField,
+    // Дані титульної сторінки
+    ministry: textField.max(200),
+    department: textField.max(200),
+    specialty: textField.max(200),
+    student: textField.max(200),
+    studentGroup: textField.max(50),
+    studentFemale: z.boolean(),
+    supervisorTitle: textField.max(200),
+    city: textField.max(100),
+    year: z.preprocess(
+      (value) => (value === '' ? null : value),
+      z.coerce.number().int().min(2000, 'Некоректний рік').max(2100, 'Некоректний рік').nullable(),
+    ),
   })
   .partial()
 
@@ -240,3 +254,5 @@ projectsRouter.use('/:id/sections', requireOwnedProject, sectionsRouter)
 projectsRouter.use('/:id/images', requireOwnedProject, imagesRouter)
 projectsRouter.use('/:id/sources', requireOwnedProject, sourcesRouter)
 projectsRouter.use('/:id/tasks', requireOwnedProject, tasksRouter)
+// Перевірка готовності (/review) та експорт (/export) живуть в одному модулі.
+projectsRouter.use('/:id', requireOwnedProject, exportRouter)

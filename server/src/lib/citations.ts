@@ -30,6 +30,21 @@ export function numberSources<T extends OrderedSource>(sources: T[], sections: C
   return orderSources(sources, citedInOrder(sections), mode)
 }
 
+/**
+ * Текст посилання за вимогами до курсової: «[1]», «[4,8,10]», «[4, с. 35]».
+ * Сторінки вказуються лише для одного джерела. Видалене джерело позначається знаком питання.
+ * Те саме правило діє в редакторі (client/src/editor/citationNumbers.ts).
+ */
+export function citationLabel(sourceIds: string[], pages: string, numbers: Map<string, number>): string {
+  const found = sourceIds
+    .map((id) => numbers.get(id))
+    .filter((number): number is number => number !== undefined)
+    .sort((a, b) => a - b)
+  const missing = sourceIds.length - found.length
+  const list = [...found.map(String), ...Array<string>(missing).fill('?')].join(',')
+  return pages.trim() && sourceIds.length === 1 ? `[${list}, с. ${pages.trim()}]` : `[${list}]`
+}
+
 export function citationContext(
   sections: CitingSection[],
   sources: OrderedSource[],

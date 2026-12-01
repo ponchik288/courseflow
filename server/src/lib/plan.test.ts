@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { buildAdvice, plural, type AdviceInput, type AdviceLeaf, type AdviceTask } from './advice'
+import { buildAdvice, type AdviceInput, type AdviceLeaf, type AdviceTask } from './advice'
 import { addDays, diffDays, isoDay, localDay, utcDay } from './days'
 import { buildPace } from './pace'
 import { buildPlan, schedule, type PlanLeaf } from './plan'
+import { plural } from './text'
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`)
 

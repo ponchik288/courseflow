@@ -1,0 +1,208 @@
+import {
+  AlignmentType,
+  Document,
+  Footer,
+  Header,
+  HeadingLevel,
+  Packer,
+  PageNumber,
+  Paragraph,
+  TableOfContents,
+  TextRun,
+} from 'docx'
+import { estimatePageNumbersWith } from 'docx/layout'
+import type { CaptionCounts, SectionCaptionCounts } from '../captions'
+import { buildOutline, type FlatSection, type OutlineNode } from '../outline'
+import { convertContent, type Block, type ContentContext, type StoredImage } from './content'
+import { mm, PROFILE } from './profile'
+import { numbering, STYLE, styles } from './styles'
+
+export interface ExportProject {
+  topic: string
+  type: string
+  ministry: string
+  university: string
+  faculty: string
+  department: string
+  specialty: string
+  student: string
+  studentGroup: string
+  studentFemale: boolean
+  supervisor: string
+  supervisorTitle: string
+  city: string
+  year: number
+}
+
+export type ExportSection = FlatSection & SectionCaptionCounts & { content: unknown }
+
+export interface ExportInput {
+  project: ExportProject
+  sections: ExportSection[]
+  /** Джерела в порядку списку використаних джерел, уже з бібліографічним описом. */
+  sources: { id: string; reference: string }[]
+  /** Зображення роботи за ідентифікатором. */
+  images: Map<string, StoredImage>
+}
+
+type Node = OutlineNode<ExportSection>
+
+const WORK_TITLES: Record<string, string> = {
+  COURSEWORK: 'КУРСОВА РОБОТА',
+  BACHELOR: 'БАКАЛАВРСЬКА РОБОТА',
+  MASTER: 'МАГІСТЕРСЬКА РОБОТА',
+}
+
+/** «Електроніки та…» → «Факультет електроніки та…»; значення, що вже починається зі слова, не змінюється. */
+export function withUnitWord(word: string, value: string): string {
+  const text = value.trim()
+  if (!text || text.toLowerCase().startsWith(word.toLowerCase())) return text
+  return `${word} ${text[0].toLowerCase()}${text.slice(1)}`
+}
+
+/** Заголовок без крапки в кінці: так вимагають правила оформлення. */
+const cleanTitle = (title: string) => title.trim().replace(/\.+$/, '')
+
+/** Текст заголовка частини роботи в тому вигляді, в якому він стоїть у документі. */
+export function headingText(node: Pick<Node, 'kind' | 'number' | 'title'>, depth: number): string {
+  const title = cleanTitle(node.title)
+  if (depth > 1) return `${node.number ?? ''} ${title}`.trim()
+  if (node.kind === 'CHAPTER') return `РОЗДІЛ ${node.number}. ${title}`.toUpperCase()
+  if (node.kind === 'APPENDIX') return `ДОДАТОК ${node.number}. ${title}`.toUpperCase()
+  return title.toUpperCase()
+}
+
+const centered = (text: string, options: { bold?: boolean; before?: number; after?: number } = {}) =>
+  new Paragraph({
+    style: STYLE.centered,
+    spacing: { before: options.before, after: options.after },
+    children: [new TextRun({ text, bold: options.bold })],
+  })
+
+/** Рядок правого блока титульної сторінки: виконавець і керівник. */
+const signature = (text: string, before?: number) =>
+  new Paragraph({ indent: { left: mm(90) }, spacing: { before }, children: [new TextRun(text)] })
+
+/**
+ * Титульна сторінка. Місто й рік стоять у нижньому колонтитулі першої сторінки,
+ * тому лишаються внизу аркуша незалежно від довжини теми.
+ */
+function titlePage(project: ExportProject): Paragraph[] {
+  const lines = [
+    project.ministry.toUpperCase(),
+    project.university.toUpperCase(),
+    withUnitWord('Факультет', project.faculty),
+    withUnitWord('Кафедра', project.department),
+  ].filter(Boolean)
+  const supervisor = `${project.supervisorTitle} ${project.supervisor}`.trim()
+
+  return [
+    ...lines.map((line) => centered(line)),
+    centered(WORK_TITLES[project.type] ?? WORK_TITLES.COURSEWORK, { bold: true, before: 2400 }),
+    centered('на тему:'),
+    centered(`«${cleanTitle(project.topic)}»`, { bold: true }),
+    signature(project.studentFemale ? 'Виконала:' : 'Виконав:', 1800),
+    signature(`${project.studentFemale ? 'студентка' : 'студент'} групи ${project.studentGroup}`.trim()),
+    ...(project.specialty ? [signature(`спеціальності ${project.specialty}`)] : []),
+    signature(project.student),
+    signature('Науковий керівник:', 240),
+    signature(supervisor),
+  ]
+}
+
+/** Зміст: заголовок і поле Word, заповнене заголовками трьох рівнів із номерами сторінок. */
+function contents(): Block[] {
+  return [
+    new Paragraph({
+      style: STYLE.centered,
+      pageBreakBefore: true,
+      spacing: { after: PROFILE.lineSpacing },
+      children: [new TextRun({ text: 'ЗМІСТ', bold: true })],
+    }),
+    new TableOfContents('Зміст', { hyperlink: true, headingStyleRange: '1-3' }) as unknown as Block,
+  ]
+}
+
+const HEADING_LEVELS = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3]
+
+function heading(node: Node, depth: number): Paragraph {
+  return new Paragraph({
+    heading: HEADING_LEVELS[Math.min(depth, 3) - 1],
+    // Структурні частини й розділи починаються з нової сторінки; англійська анотація
+    // стоїть на одній сторінці з українською.
+    pageBreakBefore: depth === 1 && node.kind !== 'ABSTRACT_EN',
+    spacing: node.kind === 'ABSTRACT_EN' ? { before: PROFILE.lineSpacing * 2 } : undefined,
+    children: [new TextRun(headingText(node, depth))],
+  })
+}
+
+function referenceList(sources: ExportInput['sources']): Paragraph[] {
+  return sources.map(
+    (source, index) => new Paragraph({ style: STYLE.body, children: [new TextRun(`${index + 1}. ${source.reference}`)] }),
+  )
+}
+
+const zero = (): CaptionCounts => ({ figure: 0, table: 0, listing: 0 })
+
+/** Збирає документ Word з усієї роботи: титульна сторінка, зміст, тексти розділів і список джерел. */
+export function buildDocument({ project, sections, sources, images }: ExportInput): Document {
+  const totals = zero()
+  for (const section of sections) {
+    totals.figure += section.figureCount
+    totals.table += section.tableCount
+    totals.listing += section.listingCount
+  }
+  const sourceNumbers = new Map(sources.map((source, index) => [source.id, index + 1]))
+  let lists = 0
+
+  const render = (node: Node, depth: number, ctx: ContentContext): Block[] => {
+    if (node.kind === 'TITLE_PAGE') return []
+    if (node.kind === 'CONTENTS') return contents()
+    const own = node.kind === 'SOURCES' ? referenceList(sources) : convertContent(node.content, ctx)
+    return [heading(node, depth), ...own, ...node.children.flatMap((child) => render(child, depth + 1, ctx))]
+  }
+
+  const body = buildOutline(sections).flatMap((root) =>
+    // Рисунки, таблиці й лістинги нумеруються заново в кожному розділі та додатку.
+    render(root, 1, {
+      sourceNumbers,
+      images,
+      captions: { prefix: root.number, counts: zero(), totals },
+      nextList: () => (lists += 1),
+    }),
+  )
+
+  const pageNumber = new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ children: [PageNumber.CURRENT] })] })
+
+  return new Document({
+    title: project.topic,
+    creator: project.student,
+    description: 'Документ сформовано застосунком CourseFlow',
+    styles,
+    numbering,
+    // Номери сторінок у змісті розраховуються під час експорту, тому Word не просить оновлювати поля.
+    pageNumbers: estimatePageNumbersWith({ guess: true }),
+    sections: [
+      {
+        properties: {
+          page: {
+            size: PROFILE.page,
+            margin: { ...PROFILE.margin, header: mm(10), footer: mm(10) },
+          },
+          // Титульна сторінка входить у нумерацію, але номер на ній не ставиться.
+          titlePage: true,
+        },
+        headers: { default: new Header({ children: [pageNumber] }), first: new Header({ children: [new Paragraph('')] }) },
+        footers: {
+          first: new Footer({ children: [centered(`${project.city} – ${project.year}`)] }),
+        },
+        children: [...titlePage(project), ...body],
+      },
+    ],
+  })
+}
+
+/** Готовий файл DOCX. */
+export async function renderDocx(input: ExportInput): Promise<Buffer> {
+  return Packer.toBuffer(buildDocument(input))
+}

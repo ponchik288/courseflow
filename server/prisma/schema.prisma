@@ -53,26 +53,39 @@ model User {
 }
 
 model Project {
-  id          String      @id @default(cuid())
-  userId      String
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  topic       String
-  type        ProjectType @default(COURSEWORK)
-  university  String      @default("")
-  faculty     String      @default("")
-  supervisor  String      @default("")
-  deadline    DateTime?
-  archived    Boolean     @default(false)
-  sourceOrder SourceOrder @default(CITATION)
+  id              String          @id @default(cuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic           String
+  type            ProjectType     @default(COURSEWORK)
+  university      String          @default("")
+  faculty         String          @default("")
+  supervisor      String          @default("")
+  deadline        DateTime?
+  archived        Boolean         @default(false)
+  sourceOrder     SourceOrder     @default(CITATION)
   // Цільовий обсяг роботи в сторінках: від нього залежить, скільки тексту очікується в кожному розділі
-  targetPages Int         @default(30)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  sections    Section[]
-  sources     Source[]
-  tasks       Task[]
-  images      Image[]
-  progressLog ProgressEntry[]
+  targetPages     Int             @default(30)
+  // Дані титульної сторінки. Тема, університет, факультет і керівник беруться з полів вище.
+  ministry        String          @default("Міністерство освіти і науки України")
+  department      String          @default("")
+  specialty       String          @default("")
+  student         String          @default("")
+  studentGroup    String          @default("")
+  // Від цього залежать слова «Виконав» чи «Виконала» на титульній сторінці
+  studentFemale   Boolean         @default(false)
+  // Посада й науковий ступінь керівника, наприклад «доц., канд. фіз.-мат. наук»
+  supervisorTitle String          @default("")
+  city            String          @default("Львів")
+  // Рік на титульній сторінці; якщо не задано, береться рік терміну здачі або поточний
+  year            Int?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  sections        Section[]
+  sources         Source[]
+  tasks           Task[]
+  images          Image[]
+  progressLog     ProgressEntry[]
 
   @@index([userId])
   @@map("projects")
