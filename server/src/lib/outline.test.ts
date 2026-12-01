@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { buildOutline, calcProgress, findNode, sectionDepth, type FlatSection } from './outline'
+import {
+  buildOutline,
+  calcProgress,
+  exactProgress,
+  findNode,
+  sectionDepth,
+  sectionLabel,
+  type FlatSection,
+} from './outline'
 import { COURSEWORK_TEMPLATE, type TemplateNode } from './template'
 
 const s = (over: Partial<FlatSection> & { id: string }): FlatSection => ({
@@ -99,6 +107,78 @@ describe('calcProgress', () => {
         s({ id: 'd' }),
       ]),
     ).toBe(25)
+  })
+})
+
+describe('готовність за обсягом тексту', () => {
+  // Цільовий обсяг 10 сторінок = 18 000 знаків; ваги 25 і 75 ділять його на 4500 і 13 500.
+  const sections = (chars: number, completed = false) => [
+    s({ id: 'intro', kind: 'INTRO', weight: 25, charCount: chars, completed }),
+    s({ id: 'ch', weight: 75, position: 1 }),
+  ]
+
+  it('ділить цільовий обсяг між частинами пропорційно до ваг', () => {
+    const tree = buildOutline(sections(0), 10)
+    expect(tree.map((n) => n.targetChars)).toEqual([4500, 13500])
+  })
+
+  it('зараховує написаний текст пропорційно, але не більше 90 % розділу', () => {
+    expect(buildOutline(sections(2250), 10)[0].progress).toBe(45)
+    expect(buildOutline(sections(4500), 10)[0].progress).toBe(90)
+    expect(buildOutline(sections(99_000), 10)[0].progress).toBe(90)
+    // 25 % ваги × 0,45 виконання ≈ 11 % усієї роботи.
+    expect(calcProgress(sections(2250), 10)).toBe(11)
+    expect(exactProgress(sections(2250), 10)).toBeCloseTo(11.25)
+  })
+
+  it('дає 100 % лише після позначки «завершено»', () => {
+    expect(buildOutline(sections(100, true), 10)[0].progress).toBe(100)
+    expect(calcProgress(sections(100, true), 10)).toBe(25)
+  })
+
+  it('не очікує тексту від титульної сторінки, змісту та списку джерел', () => {
+    const tree = buildOutline(
+      [
+        s({ id: 'title', kind: 'TITLE_PAGE', weight: 10, charCount: 5000 }),
+        s({ id: 'sources', kind: 'SOURCES', weight: 10, position: 1 }),
+        s({ id: 'intro', kind: 'INTRO', weight: 80, position: 2 }),
+      ],
+      10,
+    )
+    expect(tree.map((n) => [n.targetChars, n.progress])).toEqual([
+      [0, 0],
+      [0, 0],
+      [14400, 0],
+    ])
+  })
+
+  it('підсумовує очікуваний обсяг розділу з його підрозділів', () => {
+    const tree = buildOutline(
+      [
+        s({ id: 'ch' }),
+        s({ id: 'ch1', parentId: 'ch', kind: 'SUBSECTION', weight: 20, charCount: 3600 }),
+        s({ id: 'ch2', parentId: 'ch', kind: 'SUBSECTION', weight: 30, position: 1 }),
+        s({ id: 'end', kind: 'CONCLUSION', weight: 50, position: 1 }),
+      ],
+      10,
+    )
+    expect(tree[0].targetChars).toBe(9000)
+    // Перший підрозділ написано повністю (0,9), другий порожній: (20 × 0,9) / 50 = 36 %.
+    expect(tree[0].progress).toBe(36)
+  })
+
+  it('без цільового обсягу рахує лише позначки', () => {
+    expect(calcProgress(sections(99_000))).toBe(0)
+    expect(buildOutline(sections(99_000))[0].targetChars).toBe(0)
+  })
+})
+
+describe('sectionLabel', () => {
+  it('додає номер до назви розділу, підрозділу й додатка', () => {
+    expect(sectionLabel({ kind: 'CHAPTER', number: '2', title: 'Теорія' })).toBe('Розділ 2. Теорія')
+    expect(sectionLabel({ kind: 'SUBSECTION', number: '2.1', title: 'Опис' })).toBe('2.1 Опис')
+    expect(sectionLabel({ kind: 'APPENDIX', number: 'А', title: 'Запуск' })).toBe('Додаток А. Запуск')
+    expect(sectionLabel({ kind: 'INTRO', number: null, title: 'Вступ' })).toBe('Вступ')
   })
 })
 

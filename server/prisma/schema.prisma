@@ -64,12 +64,15 @@ model Project {
   deadline    DateTime?
   archived    Boolean     @default(false)
   sourceOrder SourceOrder @default(CITATION)
+  // Цільовий обсяг роботи в сторінках: від нього залежить, скільки тексту очікується в кожному розділі
+  targetPages Int         @default(30)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   sections    Section[]
   sources     Source[]
   tasks       Task[]
   images      Image[]
+  progressLog ProgressEntry[]
 
   @@index([userId])
   @@map("projects")
@@ -102,6 +105,7 @@ model Section {
   // Ідентифікатори джерел, на які посилається текст розділу, у порядку першої появи
   citedSources String[]    @default([])
   updatedAt    DateTime    @updatedAt
+  tasks        Task[]
 
   @@index([projectId, parentId, position])
   @@map("sections")
@@ -153,10 +157,33 @@ model Task {
   id        String    @id @default(cuid())
   projectId String
   project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  // Розділ, якого стосується крок плану. Позначка «виконано» такого кроку повторює позначку розділу.
+  sectionId String?
+  section   Section?  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   title     String
-  dueDate   DateTime?
+  dueDate   DateTime? @db.Date
   done      Boolean   @default(false)
+  // true — крок календарного плану: його дату розраховує застосунок; false — власне завдання студента
+  planned   Boolean   @default(false)
+  // Частка часу кроку плану, не привʼязаного до розділу (для привʼязаних береться вага розділу)
+  weight    Int       @default(0)
+  position  Int       @default(0)
   createdAt DateTime  @default(now())
 
+  @@index([projectId, position])
   @@map("tasks")
+}
+
+/// Готовність роботи на кінець дня. З цих записів будується графік темпу «план і факт».
+model ProgressEntry {
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  day       DateTime @db.Date
+  // Готовність у відсотках з точністю до десятих
+  progress  Float
+  // Загальний обсяг тексту в знаках
+  chars     Int
+
+  @@id([projectId, day])
+  @@map("progress_log")
 }

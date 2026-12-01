@@ -3,16 +3,26 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { requireAuth } from '../auth'
 import { prisma } from '../db'
-import { buildOutline, calcProgress } from '../lib/outline'
+import { buildAdvice } from '../lib/advice'
+import { localDay, utcDay } from '../lib/days'
+import { buildOutline, calcProgress, readingOrder, sectionLabel } from '../lib/outline'
+import { buildPace } from '../lib/pace'
+import { progressSelect, recordProgress } from '../lib/progressLog'
 import { COURSEWORK_TEMPLATE, type TemplateNode } from '../lib/template'
 import { imagesRouter } from './images'
 import { sectionsRouter } from './sections'
 import { sourcesRouter } from './sources'
+import { tasksRouter } from './tasks'
 
 const topicField = z.string().trim().min(5, 'Тема має містити щонайменше 5 символів')
 const typeField = z.enum(['COURSEWORK', 'BACHELOR', 'MASTER'])
 const textField = z.string().trim()
 const deadlineField = z.coerce.date().nullable()
+const targetPagesField = z.coerce
+  .number('Обсяг має бути числом')
+  .int('Обсяг має бути цілим числом сторінок')
+  .min(5, 'Обсяг має бути не менший за 5 сторінок')
+  .max(300, 'Обсяг має бути не більший за 300 сторінок')
 
 const createSchema = z.object({
   topic: topicField,
@@ -35,19 +45,9 @@ const updateSchema = z
     deadline: deadlineField,
     archived: z.boolean(),
     sourceOrder: z.enum(['CITATION', 'ALPHABET']),
+    targetPages: targetPagesField,
   })
   .partial()
-
-const sectionSelect = {
-  id: true,
-  parentId: true,
-  kind: true,
-  title: true,
-  position: true,
-  weight: true,
-  completed: true,
-  charCount: true,
-} as const
 
 export const projectsRouter = Router()
 projectsRouter.use(requireAuth)
@@ -56,12 +56,12 @@ projectsRouter.get('/', async (_req, res) => {
   const projects = await prisma.project.findMany({
     where: { userId: res.locals.userId },
     orderBy: { updatedAt: 'desc' },
-    include: { sections: { select: sectionSelect }, _count: { select: { sources: true } } },
+    include: { sections: { select: progressSelect }, _count: { select: { sources: true } } },
   })
   res.json({
     projects: projects.map(({ sections, _count, ...project }) => ({
       ...project,
-      progress: calcProgress(sections),
+      progress: calcProgress(sections, project.targetPages),
       sourcesCount: _count.sources,
     })),
   })
@@ -98,6 +98,8 @@ projectsRouter.post('/', async (req, res) => {
     await createSections(tx, created.id, COURSEWORK_TEMPLATE, null)
     return created
   })
+  // Перша точка графіка темпу: нульова готовність у день створення.
+  await recordProgress(project.id)
   res.status(201).json({ project: { id: project.id } })
 })
 
@@ -109,7 +111,7 @@ async function findOwned(projectId: string, userId: string) {
 projectsRouter.get('/:id', async (req, res) => {
   const project = await prisma.project.findFirst({
     where: { id: req.params.id, userId: res.locals.userId },
-    include: { sections: { select: sectionSelect }, _count: { select: { sources: true } } },
+    include: { sections: { select: progressSelect }, _count: { select: { sources: true } } },
   })
   if (!project) {
     res.status(404).json({ error: 'Роботу не знайдено' })
@@ -119,11 +121,89 @@ projectsRouter.get('/:id', async (req, res) => {
   res.json({
     project: {
       ...rest,
-      progress: calcProgress(sections),
+      progress: calcProgress(sections, project.targetPages),
       sourcesCount: _count.sources,
-      outline: buildOutline(sections),
+      outline: buildOutline(sections, project.targetPages),
     },
   })
+})
+
+/**
+ * Темп роботи й поради «що робити далі». Обидві частини рахуються з одного знімка стану:
+ * готовності, журналу готовності по днях, завдань і бібліотеки джерел.
+ */
+projectsRouter.get('/:id/insights', async (req, res) => {
+  const project = await prisma.project.findFirst({
+    where: { id: req.params.id, userId: res.locals.userId },
+    include: {
+      sections: { select: { ...progressSelect, citedSources: true } },
+      sources: { select: { id: true } },
+      tasks: { orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] },
+      progressLog: { orderBy: { day: 'asc' } },
+    },
+  })
+  if (!project) {
+    res.status(404).json({ error: 'Роботу не знайдено' })
+    return
+  }
+
+  const today = localDay()
+  const deadline = project.deadline ? utcDay(project.deadline) : null
+  const progress = calcProgress(project.sections, project.targetPages)
+  const nodes = readingOrder(project.sections, project.targetPages)
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  /** Вид розділу верхнього рівня, до якого належить вузол. */
+  const groupOf = (node: (typeof nodes)[number]): string => {
+    const parent = node.parentId ? byId.get(node.parentId) : undefined
+    return parent ? groupOf(parent) : node.kind
+  }
+
+  const pace = buildPace({
+    start: localDay(project.createdAt),
+    deadline,
+    today,
+    progress,
+    log: project.progressLog,
+    totalChars: project.sections.reduce((sum, section) => sum + section.charCount, 0),
+    targetPages: project.targetPages,
+  })
+
+  const cited = new Set(project.sections.flatMap((section) => section.citedSources))
+  const advice = buildAdvice({
+    today,
+    deadline,
+    progress,
+    leaves: nodes
+      .filter((node) => node.children.length === 0)
+      .map((node) => ({
+        id: node.id,
+        kind: node.kind,
+        group: groupOf(node),
+        label: sectionLabel(node),
+        completed: node.completed,
+        charCount: node.charCount,
+        targetChars: node.targetChars,
+      })),
+    sources: {
+      total: project.sources.length,
+      uncited: project.sources.filter((source) => !cited.has(source.id)).length,
+    },
+    tasks: project.tasks.map((task) => {
+      const section = task.sectionId ? byId.get(task.sectionId) : undefined
+      return {
+        title: task.title,
+        dueDate: task.dueDate,
+        done: section ? section.completed : task.done,
+        planned: task.planned,
+        sectionId: task.sectionId,
+        sectionKind: section?.kind ?? null,
+      }
+    }),
+    lagDays: pace.lagDays,
+    pagesPerDay: pace.pagesPerDay,
+  })
+
+  res.json({ pace, advice })
 })
 
 projectsRouter.patch('/:id', async (req, res) => {
@@ -133,6 +213,8 @@ projectsRouter.patch('/:id', async (req, res) => {
     return
   }
   const project = await prisma.project.update({ where: { id: req.params.id }, data })
+  // Від цільового обсягу залежить готовність кожного розділу, тож журнал темпу оновлюється.
+  if (data.targetPages !== undefined) await recordProgress(project.id)
   res.json({ project })
 })
 
@@ -157,3 +239,4 @@ async function requireOwnedProject(req: Request, res: Response, next: NextFuncti
 projectsRouter.use('/:id/sections', requireOwnedProject, sectionsRouter)
 projectsRouter.use('/:id/images', requireOwnedProject, imagesRouter)
 projectsRouter.use('/:id/sources', requireOwnedProject, sourcesRouter)
+projectsRouter.use('/:id/tasks', requireOwnedProject, tasksRouter)

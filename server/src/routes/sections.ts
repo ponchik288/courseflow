@@ -6,6 +6,7 @@ import { captionNumbering } from '../lib/captions'
 import { citationContext } from '../lib/citations'
 import { analyzeContent, isDocument } from '../lib/content'
 import { buildOutline, findNode, sectionDepth } from '../lib/outline'
+import { recordProgress } from '../lib/progressLog'
 
 /** Частини, якими керує користувач: їх можна додавати, перейменовувати, переміщувати й видаляти. */
 const STRUCTURE_KINDS: SectionKind[] = ['CHAPTER', 'SUBSECTION', 'APPENDIX']
@@ -30,6 +31,12 @@ const updateSchema = z
     title: titleField,
     completed: z.boolean(),
     content: z.unknown(),
+    // Вага у формулі готовності: частка розділу в роботі відносно суми ваг усіх частин.
+    weight: z
+      .number('Вага має бути числом')
+      .int('Вага має бути цілим числом')
+      .min(0, 'Вага не може бути відʼємною')
+      .max(100, 'Вага не може перевищувати 100'),
   })
   .partial()
 
@@ -131,6 +138,7 @@ sectionsRouter.post('/', async (req, res) => {
       select: { id: true },
     })
   })
+  await recordProgress(projectId)
   res.status(201).json({ section })
 })
 
@@ -171,6 +179,7 @@ sectionsRouter.patch('/:sectionId', async (req, res) => {
 
   const update: Prisma.SectionUpdateInput = {}
   if (data.completed !== undefined) update.completed = data.completed
+  if (data.weight !== undefined) update.weight = data.weight
   if (data.title !== undefined) {
     if (!STRUCTURE_KINDS.includes(section.kind)) {
       res.status(400).json({ error: 'Назву цієї частини визначають вимоги до курсової, змінити її не можна' })
@@ -192,6 +201,10 @@ sectionsRouter.patch('/:sectionId', async (req, res) => {
     data: update,
     select: { id: true, title: true, completed: true, charCount: true, wordCount: true, updatedAt: true },
   })
+  // Назва на готовність не впливає; усе інше змінює її, тож журнал темпу оновлюється.
+  if (data.completed !== undefined || data.weight !== undefined || data.content !== undefined) {
+    await recordProgress(projectId)
+  }
   res.json({ section: saved })
 })
 
@@ -206,7 +219,8 @@ sectionsRouter.delete('/:sectionId', async (req, res) => {
     res.status(400).json({ error: 'Це обовʼязкова частина курсової, видалити її не можна' })
     return
   }
-  // Підрозділи видаляються каскадно разом із розділом.
+  // Підрозділи та привʼязані до них кроки плану видаляються каскадно разом із розділом.
   await prisma.section.delete({ where: { id: section.id } })
+  await recordProgress(projectId)
   res.status(204).end()
 })
