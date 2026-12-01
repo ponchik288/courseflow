@@ -94,7 +94,7 @@ export function EditorPage() {
         >
           {items.map(({ node, depth }) => (
             <option key={node.id} value={node.id}>
-              {'  '.repeat(depth - 1)}
+              {'\u00a0\u00a0'.repeat(depth - 1)}
               {sectionLabel(node)}
             </option>
           ))}

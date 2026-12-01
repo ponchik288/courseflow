@@ -146,15 +146,21 @@ function imageParagraph(node: ContentNode, ctx: ContentContext): Paragraph {
   })
 }
 
+/** Лістинг до такої кількості рядків не розривається між сторінками. */
+const KEEP_TOGETHER_LINES = 30
+
 /** Лістинг: кожен рядок коду стає окремим абзацом моноширинним шрифтом. */
 function codeParagraphs(node: ContentNode): Paragraph[] {
   const lines = plainText(node).replace(/\t/g, '    ').replace(/\n$/, '').split('\n')
+  const last = lines.length - 1
   return lines.map(
     (line, index) =>
       new Paragraph({
         style: STYLE.code,
+        // Короткий лістинг тримається на одній сторінці разом зі своїм підписом.
+        keepNext: lines.length <= KEEP_TOGETHER_LINES && index < last,
         // Після останнього рядка — невеликий відступ до наступного абзацу.
-        spacing: index === lines.length - 1 ? { after: 120 } : undefined,
+        spacing: index === last ? { after: 120 } : undefined,
         children: [new TextRun(line)],
       }),
   )

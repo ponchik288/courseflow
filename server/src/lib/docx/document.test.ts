@@ -1,6 +1,13 @@
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
-import { headingText, renderDocx, withUnitWord, type ExportInput, type ExportSection } from './document'
+import {
+  breakableUrls,
+  headingText,
+  renderDocx,
+  withUnitWord,
+  type ExportInput,
+  type ExportSection,
+} from './document'
 import { fitInto, imageSize } from './imageSize'
 import { mm, PROFILE, TEXT_WIDTH } from './profile'
 
@@ -162,6 +169,14 @@ describe('заголовки', () => {
     )
   })
 
+  it('дозволяє перенос довгої адреси після скісної риски', () => {
+    const ZW = String.fromCodePoint(0x200b)
+    expect(breakableUrls('Сайт. URL: https://example.org/docs/intro (дата звернення: 01.12.2026).')).toBe(
+      `Сайт. URL: https://example.org/${ZW}docs/${ZW}intro (дата звернення: 01.12.2026).`,
+    )
+    expect(breakableUrls('Том 1/2 без адреси')).toBe('Том 1/2 без адреси')
+  })
+
   it('додає слова «Факультет» і «Кафедра», якщо їх не ввели', () => {
     expect(withUnitWord('Факультет', 'Електроніки та КТ')).toBe('Факультет електроніки та КТ')
     expect(withUnitWord('Кафедра', 'кафедра фізики')).toBe('кафедра фізики')
@@ -238,6 +253,8 @@ describe('renderDocx', () => {
     expect(body).toContain('<w:tbl>')
     expect(body).toMatch(/<w:tblHeader\/>/)
     expect(plain).toContain('npm install\n    npm run dev')
+    // Рядки короткого лістингу повʼязані між собою, щоб він не розривався між сторінками.
+    expect(body).toMatch(/<w:pStyle w:val="Code"\/><w:keepNext\/>/)
     expect(body).toContain('w:pStyle w:val="Code"')
     expect(body).toMatch(/<w:numPr>/)
   })

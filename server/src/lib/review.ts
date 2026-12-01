@@ -82,8 +82,11 @@ const MENTION_WORDS: Record<CaptionKind, string> = {
 }
 
 const ROMAN_NUMERALS = new Set(['II', 'III', 'IV', 'VI', 'VII', 'VIII', 'IX', 'XI', 'XII', 'XX', 'XXI'])
-/** Скорочення: від двох великих літер, можливо з цифрами, окремим словом. */
-const ABBREVIATION = /(?<![\p{L}\p{N}_])\p{Lu}[\p{Lu}\p{N}]{1,9}(?![\p{L}\p{N}_])/gu
+/**
+ * Скорочення: від двох великих літер, можливо з цифрами, окремим словом.
+ * Назви файлів на кшталт README.md чи docs/FILES.md скороченнями не вважаються.
+ */
+const ABBREVIATION = /(?<![\p{L}\p{N}_./])\p{Lu}[\p{Lu}\p{N}]{1,9}(?![\p{L}\p{N}_]|\.\p{Ll})/gu
 /** Частини, у яких скорочення не шукаються: сам перелік, титульна сторінка та англійська анотація. */
 const NO_ABBREVIATION_KINDS = ['GLOSSARY', 'TITLE_PAGE', 'ABSTRACT_EN']
 const MAX_TERMS = 30
@@ -355,7 +358,9 @@ function citationRules(node: Node, sources: Map<string, ReviewSource>): Finding[
 /** Чого бракує для повного бібліографічного опису джерела. */
 function missingSourceFields(source: ReviewSource): string[] {
   const missing: string[] = []
-  if (source.type !== 'WEBSITE' && source.authors.length === 0) missing.push('автори')
+  // Стандарти, методичні матеріали та сайти авторів можуть не мати.
+  const authored = source.type === 'ARTICLE' || source.type === 'BOOK'
+  if (authored && source.authors.length === 0) missing.push('автори')
   if (source.type !== 'WEBSITE' && source.year === null) missing.push('рік')
   if (source.type === 'ARTICLE' && !source.container.trim()) missing.push('назва журналу')
   if (source.type === 'BOOK' && !source.publisher.trim()) missing.push('видавництво')

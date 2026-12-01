@@ -118,6 +118,6 @@ export function insertCitation(editor: Editor, sourceIds: string[], pages: strin
   editor
     .chain()
     .focus()
-    .insertContent(needsSpace ? [{ type: 'text', text: ' ' }, node] : [node])
+    .insertContent(needsSpace ? [{ type: 'text', text: '\u00a0' }, node] : [node])
     .run()
 }

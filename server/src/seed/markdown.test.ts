@@ -22,7 +22,7 @@ describe('inline', () => {
 
   it('перетворює посилання на джерела й ставить перед ними нерозривний пробіл', () => {
     expect(inline('Описано в [@lecun2015].', ctx)).toEqual([
-      { type: 'text', text: 'Описано в ' },
+      { type: 'text', text: 'Описано в\u00a0' },
       { type: 'citation', attrs: { sourceIds: ['id-lecun2015'], pages: '' } },
       { type: 'text', text: '.' },
     ])

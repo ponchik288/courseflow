@@ -282,9 +282,19 @@ describe('reviewProject', () => {
         'Для бібліографічного опису бракує: автори, рік, видавництво.',
       ])
     })
+
+    it('не вимагає авторів від стандартів і методичних матеріалів', () => {
+      const input = withContent(clean(), 'ch1', doc(p(filled, cite(['a', 'standard']))))
+      input.sources.push(source({ id: 'standard', type: 'OTHER', title: 'ДСТУ 8302:2015', authors: [], year: 2016 }))
+      expect(codes(input)).not.toContain('source-incomplete')
+    })
   })
 
   describe('скорочення', () => {
+    it('не вважає скороченнями назви файлів', () => {
+      expect(findAbbreviations('Опис лежить у файлах README.md і docs/FILES.md, а схема – у форматі SVG.')).toEqual(['SVG'])
+    })
+
     it('знаходить скорочення великими літерами й пропускає римські числа та звичайні слова', () => {
       expect(findAbbreviations('Сервер REST API на HTTP/2 зберігає дані в СУБД; XXI століття, розділ II, A4, Слово.')).toEqual([
         'REST',

@@ -136,9 +136,21 @@ function heading(node: Node, depth: number): Paragraph {
   })
 }
 
+/** Невидимий знак, після якого Word може перенести рядок. */
+const ZERO_WIDTH_SPACE = String.fromCodePoint(0x200b)
+
+/**
+ * Дозволяє переносити довгі адреси після скісної риски. Без цього адреса цілком переходить
+ * на новий рядок, а попередній рядок, вирівняний за шириною, розтягується.
+ */
+export function breakableUrls(text: string): string {
+  return text.replace(/https?:\/\/\S+/g, (url) => url.replace(/(?<=[^/:])\/(?=[^/])/g, `/${ZERO_WIDTH_SPACE}`))
+}
+
 function referenceList(sources: ExportInput['sources']): Paragraph[] {
   return sources.map(
-    (source, index) => new Paragraph({ style: STYLE.body, children: [new TextRun(`${index + 1}. ${source.reference}`)] }),
+    (source, index) =>
+      new Paragraph({ style: STYLE.body, children: [new TextRun(breakableUrls(`${index + 1}. ${source.reference}`))] }),
   )
 }
 

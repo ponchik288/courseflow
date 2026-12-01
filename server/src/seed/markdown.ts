@@ -26,7 +26,7 @@ export interface MarkdownContext {
   image: (file: string) => string
 }
 
-const NBSP = ' '
+const NBSP = '\u00a0'
 const INLINE = /\*\*([^*]+)\*\*|\*([^*]+)\*|\[@([^\]]+)\]/g
 const CAPTION = /^(Таблиця|Лістинг):\s*(.+)$/
 const IMAGE = /^!\[(.*)\]\((.+)\)$/
