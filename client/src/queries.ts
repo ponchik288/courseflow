@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type OutlineNode, type ProjectDetails, type ProjectSummary } from './api'
+import { reorderOutline } from './sections'
 
 /** Усі роботи користувача. Ключ ['projects'] є префіксом для ключів окремих робіт. */
 export function useProjects() {
@@ -43,4 +44,58 @@ export function useLogout() {
       queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' })
     },
   })
+}
+
+export interface NewSection {
+  kind: 'CHAPTER' | 'SUBSECTION' | 'APPENDIX'
+  parentId: string | null
+  title: string
+}
+
+/** Зміни структури роботи: додавання, перейменування, видалення й переміщення розділів. */
+export function useStructureMutations(projectId: string | undefined) {
+  const queryClient = useQueryClient()
+  const base = `/projects/${projectId}/sections`
+  const detailKey = ['projects', projectId]
+  // Номери розділів обчислює сервер, тому після кожної зміни структура перезавантажується.
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['projects'] })
+
+  const create = useMutation({
+    mutationFn: (body: NewSection) => api(base, { method: 'POST', body }),
+    onSettled: refresh,
+  })
+
+  const rename = useMutation({
+    mutationFn: ({ id, title }: { id: string; title: string }) =>
+      api(`${base}/${id}`, { method: 'PATCH', body: { title } }),
+    onSettled: refresh,
+  })
+
+  const remove = useMutation({
+    mutationFn: (id: string) => api(`${base}/${id}`, { method: 'DELETE' }),
+    onSettled: refresh,
+  })
+
+  const reorder = useMutation({
+    mutationFn: (ids: string[]) => api(`${base}/reorder`, { method: 'POST', body: { ids } }),
+    // Оптимістичне оновлення: розділ лишається там, де його відпустили, а не стрибає назад
+    // на час запиту. Якщо сервер відхилить зміну, повертається попередній порядок.
+    onMutate: async (ids) => {
+      await queryClient.cancelQueries({ queryKey: detailKey })
+      const previous = queryClient.getQueryData<ProjectDetails>(detailKey)
+      if (previous) {
+        queryClient.setQueryData<ProjectDetails>(detailKey, {
+          ...previous,
+          outline: reorderOutline(previous.outline, ids),
+        })
+      }
+      return { previous }
+    },
+    onError: (_error, _ids, context) => {
+      if (context?.previous) queryClient.setQueryData(detailKey, context.previous)
+    },
+    onSettled: refresh,
+  })
+
+  return { create, rename, remove, reorder }
 }

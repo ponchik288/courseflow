@@ -58,13 +58,59 @@ export interface ProjectSummary {
 
 export interface OutlineNode {
   id: string
+  parentId: string | null
   kind: string
   title: string
   number: string | null
   weight: number
   completed: boolean
   progress: number
+  /** Обсяг тексту розділу в знаках із пробілами. */
+  charCount: number
   children: OutlineNode[]
+}
+
+export type CaptionKind = 'figure' | 'table' | 'listing'
+export type CaptionCounts = Record<CaptionKind, number>
+
+/** З якого номера починаються рисунки, таблиці й лістинги в розділі. */
+export interface CaptionNumbering {
+  prefix: string | null
+  before: CaptionCounts
+  elsewhere: CaptionCounts
+}
+
+export interface SectionDetails {
+  id: string
+  kind: string
+  title: string
+  number: string | null
+  hint: string
+  /** Документ редактора у форматі JSON або null, якщо текст ще не писали. */
+  content: unknown
+  completed: boolean
+}
+
+export interface SectionResponse {
+  section: SectionDetails
+  numbering: CaptionNumbering | null
+}
+
+/** Завантажує зображення для рисунка й повертає адресу, за якою воно доступне. */
+export async function uploadImage(projectId: string, file: File): Promise<{ id: string; url: string }> {
+  let res: Response
+  try {
+    res = await fetch(`/api/projects/${projectId}/images`, {
+      method: 'POST',
+      headers: { 'Content-Type': file.type },
+      body: file,
+    })
+  } catch {
+    throw new ApiError(0, 'Немає зʼєднання із сервером. Перевірте мережу й спробуйте ще раз.')
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? 'Не вдалося завантажити зображення')
+  return data.image
 }
 
 export interface ProjectDetails extends ProjectSummary {

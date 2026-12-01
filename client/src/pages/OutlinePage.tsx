@@ -1,117 +1,81 @@
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import type { OutlineNode } from '../api'
+import { OutlineTree } from '../components/OutlineTree'
 import { ProjectError, ProjectSkeleton } from '../components/ProjectState'
-import { Card, ErrorText, ProgressBar } from '../components/ui'
-import { isAutoSection, sectionLabel } from '../format'
-import { useProject, useToggleSection } from '../queries'
-
-function OutlineRow({
-  node,
-  depth,
-  pendingId,
-  onToggle,
-}: {
-  node: OutlineNode
-  depth: number
-  /** Розділ, зміна якого ще зберігається: показуємо для нього вже новий стан. */
-  pendingId: string | undefined
-  onToggle: (node: OutlineNode) => void
-}) {
-  const label = sectionLabel(node)
-
-  if (node.children.length > 0) {
-    return (
-      <li>
-        <div className="flex items-center gap-3 px-3 py-2">
-          <span className="min-w-0 flex-1 text-sm font-bold">{label}</span>
-          <span className="shrink-0 text-xs font-semibold tabular-nums text-muted">готово {node.progress}%</span>
-        </div>
-        <ul className="ml-[19px] border-l pl-1.5">
-          {node.children.map((child) => (
-            <OutlineRow key={child.id} node={child} depth={depth + 1} pendingId={pendingId} onToggle={onToggle} />
-          ))}
-        </ul>
-      </li>
-    )
-  }
-
-  if (isAutoSection(node)) {
-    return (
-      <li className="flex items-center gap-3 px-3 py-2">
-        <span className="size-4 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 flex-1 text-sm font-bold text-muted">{label}</span>
-        <span className="shrink-0 text-xs text-muted">формується автоматично</span>
-      </li>
-    )
-  }
-
-  const checked = pendingId === node.id ? !node.completed : node.completed
-  return (
-    <li>
-      <label className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-sunken">
-        <input
-          type="checkbox"
-          className="size-4 shrink-0 accent-accent"
-          checked={checked}
-          onChange={() => onToggle(node)}
-        />
-        <span
-          className={`min-w-0 flex-1 text-sm ${depth === 0 ? 'font-bold' : 'font-medium'} ${
-            checked ? 'text-muted line-through' : ''
-          }`}
-        >
-          {label}
-        </span>
-        <span className="shrink-0 text-xs tabular-nums text-muted">
-          <span className="sr-only">вага </span>
-          {node.weight}%
-        </span>
-      </label>
-    </li>
-  )
-}
+import { Card, ConfirmDialog, ErrorText, ProgressBar } from '../components/ui'
+import { sectionLabel } from '../format'
+import { useProject, useStructureMutations, useToggleSection } from '../queries'
+import { formatPages, totalChars } from '../sections'
 
 export function OutlinePage() {
   const { id } = useParams()
   const project = useProject(id)
   const toggle = useToggleSection(id)
+  const { create, rename, remove, reorder } = useStructureMutations(id)
+  const [deleteTarget, setDeleteTarget] = useState<OutlineNode | null>(null)
 
   if (project.isPending) return <ProjectSkeleton />
   if (project.isError) return <ProjectError error={project.error} onRetry={() => project.refetch()} />
 
   const data = project.data
-  const pendingId = toggle.isPending ? toggle.variables?.id : undefined
+  const error = toggle.error ?? create.error ?? rename.error ?? remove.error ?? reorder.error
+  const volume = formatPages(totalChars(data.outline))
 
   return (
     <>
       <h1 className="text-2xl font-extrabold md:text-3xl">Структура роботи</h1>
       <p className="mt-1 max-w-2xl text-sm text-muted">
-        Обовʼязкові частини за вимогами до курсової. Позначайте завершені: готовність рахується за вагою кожної
-        частини.
+        Обовʼязкові частини стоять у порядку з вимог до курсової. Розділи, підрозділи й додатки можна додавати,
+        перейменовувати та перетягувати. Назва відкриває текст розділу.
       </p>
 
       <Card className="mt-6 p-2 sm:p-3">
-        <div className="flex items-center gap-4 px-3 pb-3 pt-2">
+        <div className="flex items-center gap-4 px-2 pb-3 pt-2">
           <div className="flex-1">
             <ProgressBar value={data.progress} label="Готовність роботи" />
           </div>
           <span className="shrink-0 text-sm font-bold tabular-nums">{data.progress}%</span>
         </div>
-        <div className="flex justify-between border-t px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-muted">
-          <span>Частина роботи</span>
+        <div className="flex justify-between border-t px-2 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-muted">
+          <span>Частина роботи{volume && ` · обсяг ${volume}`}</span>
           <span>Вага</span>
         </div>
-        {toggle.error && (
-          <div className="px-3 py-2">
-            <ErrorText error={toggle.error} />
+        {error && (
+          <div className="px-2 py-2">
+            <ErrorText error={error} />
           </div>
         )}
-        <ul>
-          {data.outline.map((node) => (
-            <OutlineRow key={node.id} node={node} depth={0} pendingId={pendingId} onToggle={toggle.mutate} />
-          ))}
-        </ul>
+        <OutlineTree
+          projectId={data.id}
+          outline={data.outline}
+          pendingToggleId={toggle.isPending ? toggle.variables?.id : undefined}
+          onToggle={toggle.mutate}
+          onCreate={create.mutate}
+          onRename={(sectionId, title) => rename.mutate({ id: sectionId, title })}
+          onDelete={setDeleteTarget}
+          onReorder={reorder.mutate}
+        />
       </Card>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Видалити розділ?"
+        text={
+          deleteTarget
+            ? `«${sectionLabel(deleteTarget)}» буде видалено разом із текстом${
+                deleteTarget.children.length > 0 ? ' і всіма підрозділами' : ''
+              }. Повернути його не вдасться.`
+            : ''
+        }
+        confirmLabel="Видалити"
+        pending={remove.isPending}
+        onConfirm={() => {
+          if (deleteTarget) remove.mutate(deleteTarget.id)
+          setDeleteTarget(null)
+        }}
+        onClose={() => setDeleteTarget(null)}
+      />
     </>
   )
 }

@@ -242,6 +242,11 @@ export function AppShell({ user }: { user: User }) {
 
   const topic = project.data?.topic
   const closeMenu = () => setMenuOpen(false)
+  // Сторінка з аркушем А4 і списком розділів потребує ширшої області, ніж решта сторінок.
+  const segments = pathname.split('/')
+  const wide = segments[3] === 'editor'
+  // Ключ анімації появи: перехід між розділами в редакторі не вважається зміною сторінки.
+  const pageKey = segments.slice(0, 4).join('/')
 
   return (
     <div className="flex min-h-dvh">
@@ -296,7 +301,7 @@ export function AppShell({ user }: { user: User }) {
 
         <main id="main" tabIndex={-1} className="flex-1 px-4 py-6 outline-none md:px-8 md:py-8">
           {/* key перезапускає анімацію появи під час переходу між сторінками */}
-          <div key={pathname} className="mx-auto max-w-5xl animate-enter">
+          <div key={pageKey} className={`mx-auto animate-enter ${wide ? 'max-w-[72rem]' : 'max-w-5xl'}`}>
             <Outlet />
           </div>
         </main>

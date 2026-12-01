@@ -1,7 +1,9 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useMe } from './auth'
 import { AppShell } from './components/AppShell'
 import { Logo } from './components/Logo'
+import { ProjectSkeleton } from './components/ProjectState'
 import { ErrorState } from './components/ui'
 import { AuthPage } from './pages/AuthPage'
 import { ComingSoon } from './pages/ComingSoon'
@@ -12,6 +14,16 @@ import { NotFound } from './pages/NotFound'
 import { OutlinePage } from './pages/OutlinePage'
 import { ProjectOverview } from './pages/ProjectOverview'
 import { Settings } from './pages/Settings'
+
+// Редактор тягне за собою Tiptap і ProseMirror — найважчу частину клієнта, тому його код
+// завантажується окремим файлом лише тоді, коли користувач відкриває сторінку «Написання».
+const EditorPage = lazy(() => import('./pages/EditorPage').then((module) => ({ default: module.EditorPage })))
+
+const editorElement = (
+  <Suspense fallback={<ProjectSkeleton />}>
+    <EditorPage />
+  </Suspense>
+)
 
 /** Сторінки, доступні лише після входу; інакше — перехід на форму входу. */
 function Protected() {
@@ -49,6 +61,8 @@ export default function App() {
         <Route path="/projects/new" element={<NewProject />} />
         <Route path="/projects/:id" element={<ProjectOverview />} />
         <Route path="/projects/:id/outline" element={<OutlinePage />} />
+        <Route path="/projects/:id/editor" element={editorElement} />
+        <Route path="/projects/:id/editor/:sectionId" element={editorElement} />
         <Route path="/projects/:id/:section" element={<ComingSoon />} />
       </Route>
       <Route path="*" element={<NotFound />} />
