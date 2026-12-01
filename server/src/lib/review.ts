@@ -59,7 +59,19 @@ interface ContentNode {
 type Node = OutlineNode<ReviewSection>
 
 const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warning: 1, note: 2 }
-const OBJECT_NAMES: Record<CaptionKind, string> = { figure: 'рисунок', table: 'таблиця', listing: 'лістинг' }
+/** Формулювання зауважень для кожного виду обʼєкта: рід слова в українській різний. */
+const NEEDS_TITLE: Record<CaptionKind, string> = {
+  figure: 'рисунок повинен мати назву',
+  table: 'таблиця повинна мати назву',
+  listing: 'лістинг повинен мати назву',
+}
+/** Як згадку про обʼєкт пишуть у дужках: «(рис. 2.1)», «(табл. 1.3)». */
+const MENTION_EXAMPLE: Record<CaptionKind, string> = { figure: 'рис.', table: 'табл.', listing: 'лістинг' }
+const PLACED_AFTER_MENTION: Record<CaptionKind, string> = {
+  figure: 'рисунок розміщують після тексту, де його згадано вперше',
+  table: 'таблицю розміщують після тексту, де її згадано вперше',
+  listing: 'лістинг розміщують після тексту, де його згадано вперше',
+}
 /** Обʼєкт, до якого належить підпис: рисунок стоїть перед підписом, таблиця й лістинг — після. */
 const OBJECT_TYPES: Record<CaptionKind, string> = { figure: 'image', table: 'table', listing: 'codeBlock' }
 /** Як обʼєкт згадують у тексті: «рис. 2.1», «таблиці 1.3», «лістингу 1.1». */
@@ -265,7 +277,7 @@ function captionRules(node: Node, prefix: string | null, counts: CaptionCounts, 
           severity: 'error',
           group: 'format',
           title: `Підпис без назви: ${label}`,
-          text: `${where}: ${OBJECT_NAMES[kind]} повинен мати назву.`,
+          text: `${where}: ${NEEDS_TITLE[kind]}.`,
           ...editorLink(node),
         })
       }
@@ -279,7 +291,7 @@ function captionRules(node: Node, prefix: string | null, counts: CaptionCounts, 
         warn(
           'not-mentioned',
           `Немає згадки в тексті перед обʼєктом: ${label}`,
-          `${where}: ${OBJECT_NAMES[kind]} розміщують після тексту, де про нього згадано вперше, наприклад «…(${label.toLowerCase()})».`,
+          `${where}: ${PLACED_AFTER_MENTION[kind]}, наприклад «…(${MENTION_EXAMPLE[kind]} ${number})».`,
         )
       }
     }
@@ -421,7 +433,7 @@ function glossaryRule(nodes: Node[]): Finding[] {
       code: 'abbreviations',
       severity: 'warning',
       group: 'structure',
-      title: `У переліку скорочень немає: ${terms.length} ${plural(terms.length, 'скорочення', 'скорочень', 'скорочень')}`,
+      title: `У переліку скорочень немає: ${terms.length} ${plural(terms.length, 'скорочення', 'скорочення', 'скорочень')}`,
       text: `У тексті трапляються ${terms.join(', ')}. Усі скорочення мають бути розшифровані в переліку умовних позначень.`,
       link: `editor/${glossary.id}`,
       linkLabel: 'Відкрити перелік',
