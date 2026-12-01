@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ProjectType {
+  COURSEWORK
+  BACHELOR
+  MASTER
+}
+
+enum SectionKind {
+  TITLE_PAGE
+  CONTENTS
+  INTRO
+  CHAPTER
+  SUBSECTION
+  CONCLUSION
+  SOURCES
+  APPENDIX
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  projects     Project[]
+
+  @@map("users")
+}
+
+model Project {
+  id         String      @id @default(cuid())
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic      String
+  type       ProjectType @default(COURSEWORK)
+  university String      @default("")
+  faculty    String      @default("")
+  supervisor String      @default("")
+  deadline   DateTime?
+  archived   Boolean     @default(false)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  sections   Section[]
+  sources    Source[]
+  tasks      Task[]
+  notes      Note[]
+
+  @@index([userId])
+  @@map("projects")
+}
+
+model Section {
+  id        String      @id @default(cuid())
+  projectId String
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    Section?    @relation("SectionTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  Section[]   @relation("SectionTree")
+  kind      SectionKind
+  title     String
+  position  Int
+  // Вага розділу у формулі прогресу P = Σ(w·c) / Σw
+  weight    Int         @default(0)
+  completed Boolean     @default(false)
+  // Документ редактора Tiptap у форматі JSON
+  content   Json?
+  updatedAt DateTime    @updatedAt
+  citations Citation[]
+
+  @@index([projectId, parentId, position])
+  @@map("sections")
+}
+
+model Source {
+  id        String     @id @default(cuid())
+  projectId String
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  authors   String     @default("")
+  year      Int?
+  doi       String?
+  url       String?
+  publisher String     @default("")
+  note      String     @default("")
+  createdAt DateTime   @default(now())
+  citations Citation[]
+
+  @@unique([projectId, doi])
+  @@map("sources")
+}
+
+model Citation {
+  id        String  @id @default(cuid())
+  sectionId String
+  section   Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  sourceId  String
+  source    Source  @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@unique([sectionId, sourceId])
+  @@map("citations")
+}
+
+model Task {
+  id        String    @id @default(cuid())
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  dueDate   DateTime?
+  done      Boolean   @default(false)
+  createdAt DateTime  @default(now())
+
+  @@map("tasks")
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  text      String
+  createdAt DateTime @default(now())
+
+  @@map("notes")
+}
