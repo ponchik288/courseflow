@@ -242,14 +242,62 @@ describe('normalizeCrossrefItem', () => {
     expect(normalizeCrossrefItem({ title: ['Dataset'], type: 'dataset' })?.type).toBe('OTHER')
   })
 
-  it('розкодовує сутності HTML у назвах і не чіпає невідомі', () => {
+  it('зводить назви до простого тексту: сутності HTML, подвійне кодування, теги оформлення', () => {
     const found = normalizeCrossrefItem({
-      title: ['Testing &amp; debugging: a &lt; b &#8211; &#x41;&nbsp;case &unknown; &amp;lt;'],
+      title: ['Testing &amp; debugging: a &lt; b &#8211; &#x41;&nbsp;case &unknown; &constructor; &#0; &#xD800;'],
       'container-title': ['Science &amp; Engineering'],
       publisher: 'O&apos;Reilly',
     })
-    expect(found?.title).toBe('Testing & debugging: a < b – A case &unknown; &lt;')
+    // Невідомі назви й неприпустимі коди лишаються як є.
+    expect(found?.title).toBe('Testing & debugging: a < b – A case &unknown; &constructor; &#0; &#xD800;')
     expect(found?.container).toBe('Science & Engineering')
     expect(found?.publisher).toBe("O'Reilly")
+
+    const title = (raw: string) => normalizeCrossrefItem({ title: [raw] })?.title
+
+    // Іменовані сутності чутливі до регістру: «&alpha;» і «&Alpha;», «&dagger;» і «&Dagger;» — різні символи.
+    expect(title('&laquo;R&uuml;ckblick&raquo; &ndash; &Eacute;tat &eacute;l&eacute;mentaire 90&deg; &frac12;')).toBe(
+      '«Rückblick» – État élémentaire 90° ½',
+    )
+    expect(title('&alpha;&Alpha;&dagger;&Dagger;')).toBe(String.fromCodePoint(0x3b1, 0x391, 0x2020, 0x2021))
+    expect(title('&lsquo;A&rsquo; &ldquo;B&rdquo; &hellip; x &times; y &rArr; z &AMP; &Nbsp;')).toBe('‘A’ “B” … x × y ⇒ z & &Nbsp;')
+
+    // Подвійне й потрійне кодування. Перші три назви взято зі справжніх записів Crossref.
+    expect(title('MQTT-S &amp;#x2014; A publish/subscribe protocol for Wireless Sensor Networks')).toBe(
+      'MQTT-S — A publish/subscribe protocol for Wireless Sensor Networks',
+    )
+    expect(title('A Question Answering System for Mineral Resource Survey&amp;#160;')).toBe(
+      'A Question Answering System for Mineral Resource Survey',
+    )
+    expect(title('Nanocrystalline Fe&amp;ndash;Zr&amp;ndash;B: &amp;laquo;quid juris?&amp;raquo; R&amp;amp;D')).toBe(
+      'Nanocrystalline Fe–Zr–B: «quid juris?» R&D',
+    )
+    expect(title('Tom &amp;amp;amp; Jerry &amp;amp;#8211; &amp;amp;lt;i&amp;amp;gt;in vitro&amp;amp;lt;/i&amp;amp;gt;')).toBe(
+      'Tom & Jerry – in vitro',
+    )
+
+    // Теги оформлення, які видавець передав як текст: блокові стають пробілом, рядкові зникають.
+    expect(title('Secara In Vitro &lt;br&gt;&lt;i&gt;[Effect of Brown Algae Extract]&lt;i&gt;')).toBe(
+      'Secara In Vitro [Effect of Brown Algae Extract]',
+    )
+    expect(title('&lt;p&gt;&lt;span&gt;Implementation&lt;span&gt; &lt;/span&gt;of&lt;span&gt; &lt;/span&gt;PLC&lt;/span&gt;&lt;/p&gt;')).toBe(
+      'Implementation of PLC',
+    )
+    expect(title('Growth&amp;nbsp;&lt;/span&gt;&lt;span&gt;(1961–2025): R&lt;sup&gt;2&lt;/sup&gt;=0.90, H&lt;SUB&gt;2&lt;/SUB&gt;O')).toBe(
+      'Growth (1961–2025): R2=0.90, H2O',
+    )
+    expect(
+      title('&lt;H1 Align="Center" Style="Text-Align:Center;"&gt;&lt;B&gt;&lt;Font Face=Arial&gt;Effect&lt;/Font&gt;&lt;/B&gt;&lt;/H1&gt;&lt;o:p&gt;&lt;/o:p&gt;'),
+    ).toBe('Effect')
+    const journal = normalizeCrossrefItem({
+      title: ['Машинне навчання, як основа створення керуючих автоматів'],
+      'container-title': ['&lt;h1 style="font-size: 40px;margin-top: 0;"&gt;Наукові нотатки&lt;/h1&gt;'],
+    })
+    expect(journal?.container).toBe('Наукові нотатки')
+
+    // Кутові дужки в самому тексті назви тегами не вважаються.
+    expect(title('Why p &lt; 0.05 and q &gt; 0.01 matter')).toBe('Why p < 0.05 and q > 0.01 matter')
+    expect(title('std::vector&lt;bool&gt; and Promise&lt;T&gt; revisited')).toBe('std::vector<bool> and Promise<T> revisited')
+    expect(title('When a&lt;b and c&gt;d: the &lt;canvas&gt; element')).toBe('When a<b and c>d: the <canvas> element')
   })
 })
