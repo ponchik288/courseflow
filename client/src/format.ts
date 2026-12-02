@@ -16,10 +16,17 @@ export interface DeadlineInfo {
 
 const DAY_MS = 86_400_000
 
-/** Скільки днів лишилося до терміну; останній тиждень і прострочення виділяються кольором. */
-export function deadlineInfo(deadline: string | null, now: number = Date.now()): DeadlineInfo | null {
+/**
+ * Скільки днів лишилося до терміну; останній тиждень і прострочення виділяються кольором.
+ * Рахуються календарні дні: термін зберігається як північ за UTC, а «сьогодні» — це дата за місцевим
+ * часом. Так само рахує сервер, тому число тут і на сторінці плану збігається в будь-яку годину доби.
+ */
+export function deadlineInfo(deadline: string | null, now: Date = new Date()): DeadlineInfo | null {
   if (!deadline) return null
-  const days = Math.ceil((new Date(deadline).getTime() - now) / DAY_MS)
+  const date = new Date(deadline)
+  const deadlineDay = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  const days = Math.round((deadlineDay - today) / DAY_MS)
   if (days < 0) return { label: 'термін минув', tone: 'danger' }
   if (days === 0) return { label: 'термін сьогодні', tone: 'danger' }
   return {

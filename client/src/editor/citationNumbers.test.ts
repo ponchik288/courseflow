@@ -77,11 +77,21 @@ describe('форматування', () => {
   })
 
   it('рахує дні до терміну й виділяє останній тиждень', () => {
-    const now = Date.UTC(2026, 11, 1, 14)
+    const now = new Date(2026, 11, 1, 14)
     expect(deadlineInfo('2026-12-14T00:00:00.000Z', now)).toEqual({ label: '13 днів до терміну', tone: 'muted' })
     expect(deadlineInfo('2026-12-05T00:00:00.000Z', now)).toEqual({ label: '4 дні до терміну', tone: 'warning' })
     expect(deadlineInfo('2026-11-30T00:00:00.000Z', now)?.tone).toBe('danger')
     expect(deadlineInfo(null, now)).toBeNull()
+
+    // Рахуються календарні дні за місцевим часом: одразу після півночі день уже змінився,
+    // хоча за UTC у частині часових поясів ще триває попередній.
+    const deadline = '2026-12-08T00:00:00.000Z'
+    expect(deadlineInfo(deadline, new Date(2026, 11, 2, 23, 30))?.label).toBe('6 днів до терміну')
+    expect(deadlineInfo(deadline, new Date(2026, 11, 3, 0, 30))?.label).toBe('5 днів до терміну')
+    expect(deadlineInfo(deadline, new Date(2026, 11, 7, 12))?.label).toBe('1 день до терміну')
+    expect(deadlineInfo(deadline, new Date(2026, 11, 8, 0, 30))?.label).toBe('термін сьогодні')
+    expect(deadlineInfo(deadline, new Date(2026, 11, 8, 23, 30))?.label).toBe('термін сьогодні')
+    expect(deadlineInfo(deadline, new Date(2026, 11, 9, 0, 30))?.label).toBe('термін минув')
   })
 
   it('складає назву розділу з номером', () => {
