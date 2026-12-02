@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import jwt from 'jsonwebtoken'
 import { prisma } from '../db'
-import { addDays, isoDay, localDay } from '../lib/days'
+import { addDays, isoDay, localDay, utcDay } from '../lib/days'
+import { schedule } from '../lib/plan'
 import { markdownToDoc } from './markdown'
 
 /*
@@ -12,7 +13,7 @@ import { markdownToDoc } from './markdown'
  * Скрипт працює як звичайний клієнт: створює роботу, тексти, джерела, план і слайди
  * запитами до API запущеного сервера, тому всі дані проходять ті самі перевірки, що й
  * введені вручну. Напряму в базу записується лише те, чого через API зробити не можна:
- * дати в минулому для історії готовності та репетицій.
+ * дати в минулому для історії готовності, репетицій і кроків плану.
  */
 
 interface SeedConfig {
@@ -23,7 +24,14 @@ interface SeedConfig {
   sections?: Record<string, string>
   /** Які частини позначити завершеними: перелік ключів або «all». */
   completed?: string[] | 'all'
-  plan?: boolean
+  /**
+   * Календарний план. true — план складається наприкінці: у нього входять лише незавершені
+   * частини, а терміни йдуть від сьогодні. 'fromStart' — план складено в перший день роботи
+   * (history.startedDaysAgo): у ньому всі частини, терміни розподілено від того дня до дня здачі.
+   */
+  plan?: boolean | 'fromStart'
+  /** Позначити виконаними завершальні кроки плану, не привʼязані до розділів: перевірку, презентацію, репетицію. */
+  planDone?: boolean
   tasks?: { title: string; dueInDays?: number; done?: boolean }[]
   slides?: 'template' | { title: string; content?: string; speech?: string }[]
   questions?: 'template' | { text: string; answer?: string; prepared?: boolean }[]
@@ -159,10 +167,23 @@ async function main() {
     await call('PATCH', `${base}/sections/${sectionId(key)}`, { content: markdownToDoc(markdown, context) })
   }
 
+  // План «із першого дня» складається до позначок «завершено», щоб у нього ввійшли всі частини роботи.
+  if (config.plan === 'fromStart') await call('POST', `${base}/tasks/plan`)
+
   const completed = config.completed === 'all' ? Object.keys(config.sections ?? {}) : (config.completed ?? [])
   for (const key of completed) await call('PATCH', `${base}/sections/${sectionId(key)}`, { completed: true })
 
-  if (config.plan) await call('POST', `${base}/tasks/plan`)
+  if (config.plan === true) await call('POST', `${base}/tasks/plan`)
+  if (config.planDone) {
+    const { tasks } = await call<{ tasks: { id: string; planned: boolean; done: boolean; section: object | null }[] }>(
+      'GET',
+      `${base}/tasks`,
+    )
+    // Кроки, привʼязані до розділів, виконані тоді, коли завершено розділ; решту позначаємо тут.
+    for (const task of tasks.filter((item) => item.planned && !item.section && !item.done)) {
+      await call('PATCH', `${base}/tasks/${task.id}`, { done: true })
+    }
+  }
   for (const task of config.tasks ?? []) {
     const dueDate = task.dueInDays === undefined ? '' : inDays(task.dueInDays)
     const { task: saved } = await call<{ task: { id: string } }>('POST', `${base}/tasks`, { title: task.title, dueDate })
@@ -192,9 +213,29 @@ async function main() {
   console.log(`Обліковий запис: ${config.user.email}`)
 }
 
-/** Переносить початок роботи, історію готовності та репетиції в минуле. */
+/** Переносить початок роботи, історію готовності, терміни плану та репетиції в минуле. */
 async function backdate(projectId: string, config: SeedConfig, today: Date) {
   const { history, rehearsals = [] } = config
+  if (history && config.plan === 'fromStart') {
+    // Терміни кроків перераховуються так, ніби план склали в перший день роботи.
+    const start = addDays(today, -history.startedDaysAgo)
+    const { deadline } = await prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { deadline: true } })
+    const steps = await prisma.task.findMany({
+      where: { projectId, planned: true },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+      include: { section: { select: { weight: true } } },
+    })
+    if (deadline) {
+      const dates = schedule(
+        steps.map((step) => step.section?.weight ?? step.weight),
+        start,
+        utcDay(deadline),
+      )
+      for (const [index, step] of steps.entries()) {
+        await prisma.task.update({ where: { id: step.id }, data: { dueDate: dates[index] } })
+      }
+    }
+  }
   if (history) {
     const start = addDays(today, -history.startedDaysAgo)
     const sections = await prisma.section.findMany({ where: { projectId }, select: { charCount: true } })
