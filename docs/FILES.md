@@ -162,7 +162,7 @@
 | `src/seed/markdown.test.ts` | Тести перетворення |
 | `seed/demo/project.json` | Демонстраційна робота: параметри, джерела, завдання, історія готовності |
 | `seed/demo/*.md` | Тексти розділів демонстраційної роботи |
-| `seed/demo/architecture.svg`, `.png` | Схема для рисунка в демонстраційній роботі |
+| `seed/demo/architecture.svg`, `seed/demo/architecture.png` | Схема для рисунка в демонстраційній роботі |
 
 ### Допоміжне для тестів (`server/src/test/`)
 
