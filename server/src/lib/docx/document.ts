@@ -2,7 +2,6 @@ import {
   AlignmentType,
   Document,
   Footer,
-  Header,
   HeadingLevel,
   Packer,
   PageNumber,
@@ -221,8 +220,8 @@ export function buildDocument({ project, sections, sources, images }: ExportInpu
           // Титульна сторінка входить у нумерацію, але номер на ній не ставиться.
           titlePage: true,
         },
-        headers: { default: new Header({ children: [pageNumber] }), first: new Header({ children: [new Paragraph('')] }) },
         footers: {
+          default: new Footer({ children: [pageNumber] }),
           first: new Footer({ children: [titleLine(`${project.city} ${project.year}`, { bold: true, underline: true })] }),
         },
         children: [...titlePage(project), ...body],

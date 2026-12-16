@@ -186,10 +186,17 @@ describe('заголовки', () => {
 
 describe('renderDocx', () => {
   it('задає аркуш А4 і поля з вимог, а титульну сторінку лишає без номера', async () => {
-    const { body } = await unpack(input())
+    const { body, zip } = await unpack(input())
     expect(body).toMatch(/<w:pgSz w:w="11906" w:h="16838"/)
     expect(body).toMatch(/<w:pgMar w:top="1134" w:right="567" w:bottom="1134" w:left="1701"/)
     expect(body).toContain('<w:titlePg/>')
+    // Номер стоїть унизу праворуч; у колонтитулі титульної сторінки його немає.
+    const footers = await Promise.all(zip.file(/word\/footer\d*\.xml/).map((file) => file.async('string')))
+    const numbered = footers.filter((footer) => footer.includes('PAGE'))
+    expect(footers).toHaveLength(2)
+    expect(numbered).toHaveLength(1)
+    expect(numbered[0]).toContain('<w:jc w:val="right"/>')
+    expect(numbered[0]).not.toContain('Львів')
   })
 
   it('задає шрифт, розмір, інтервал і абзацний відступ основного тексту', async () => {
