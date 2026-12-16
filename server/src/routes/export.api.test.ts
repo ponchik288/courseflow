@@ -174,7 +174,7 @@ describe('експорт у DOCX', () => {
     const zip = await JSZip.loadAsync(res.body as Buffer)
     const xml = await zip.file('word/document.xml')!.async('string')
     const plain = xml.replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '')
-    expect(plain).toContain('ЛЬВІВСЬКИЙ НАЦІОНАЛЬНИЙ УНІВЕРСИТЕТ ІМЕНІ ІВАНА ФРАНКА')
+    expect(plain).toContain('Львівський національний університет імені Івана Франка')
     expect(plain).toContain('Шевченко Тарас Григорович')
     expect(plain).toContain('Схему показано на рис. 1 [1, с. 12]')
     expect(plain).toContain('Рис. 1 – Схема роботи')
@@ -182,6 +182,6 @@ describe('експорт у DOCX', () => {
     expect(zip.file(/word\/media\/.+\.png/)).toHaveLength(1)
     // Рік на титульній сторінці береться з терміну здачі, якщо його не задано окремо.
     const footers = await Promise.all(zip.file(/word\/footer\d*\.xml/).map((file) => file.async('string')))
-    expect(footers.join('')).toContain('Львів – 2027')
+    expect(footers.join('')).toContain('Львів 2027')
   })
 })

@@ -225,9 +225,9 @@ test('9. Експорт роботи: створюється коректний 
   const body = await zip.file('word/document.xml')!.async('string')
   const styles = await zip.file('word/styles.xml')!.async('string')
   const plain = body.replace(/<[^>]+>/g, ' ')
-  expect(plain).toContain('ЛЬВІВСЬКИЙ НАЦІОНАЛЬНИЙ УНІВЕРСИТЕТ ІМЕНІ ІВАНА ФРАНКА')
-  expect(plain).toContain('КУРСОВА РОБОТА')
-  expect(plain).toContain(`«${TOPIC}»`)
+  expect(plain).toContain('Львівський національний університет імені Івана Франка')
+  expect(plain).toContain('Курсова робота')
+  expect(plain).toContain(TOPIC)
   expect(plain).toContain('Текст вступу для експорту.')
   expect(plain).toContain('РОЗДІЛ 1. ПОСТАНОВКА ЗАВДАННЯ')
   // Оформлення з вимог: аркуш А4, поля 20/10/20/30 мм, Times New Roman 14 пт.

@@ -48,9 +48,9 @@ export interface ExportInput {
 type Node = OutlineNode<ExportSection>
 
 const WORK_TITLES: Record<string, string> = {
-  COURSEWORK: 'КУРСОВА РОБОТА',
-  BACHELOR: 'БАКАЛАВРСЬКА РОБОТА',
-  MASTER: 'МАГІСТЕРСЬКА РОБОТА',
+  COURSEWORK: 'Курсова робота',
+  BACHELOR: 'Бакалаврська робота',
+  MASTER: 'Магістерська робота',
 }
 
 /** «Електроніки та…» → «Факультет електроніки та…»; значення, що вже починається зі слова, не змінюється. */
@@ -72,41 +72,58 @@ export function headingText(node: Pick<Node, 'kind' | 'number' | 'title'>, depth
   return title.toUpperCase()
 }
 
-const centered = (text: string, options: { bold?: boolean; before?: number; after?: number } = {}) =>
+/** Титульна сторінка: відступ після рядка — 8 пт, між блоками — ще два порожні рядки. */
+const TITLE_SPACING = { line: 160, block: 1290 }
+/** Лінія для підпису від руки. */
+const SIGNATURE_LINE = '_'.repeat(11)
+
+interface TitleLineOptions {
+  bold?: boolean
+  underline?: boolean
+  /** Рядок правого блока: виконавець, керівник і дата. */
+  right?: boolean
+  /** З цього рядка починається новий блок сторінки. */
+  block?: boolean
+}
+
+const titleLine = (text: string, { bold, underline, right, block }: TitleLineOptions = {}) =>
   new Paragraph({
     style: STYLE.centered,
-    spacing: { before: options.before, after: options.after },
-    children: [new TextRun({ text, bold: options.bold })],
+    alignment: right ? AlignmentType.RIGHT : undefined,
+    spacing: { before: block ? TITLE_SPACING.block : undefined, after: TITLE_SPACING.line },
+    children: [new TextRun({ text, bold, underline: underline ? {} : undefined })],
   })
 
-/** Рядок правого блока титульної сторінки: виконавець і керівник. */
-const signature = (text: string, before?: number) =>
-  new Paragraph({ indent: { left: mm(90) }, spacing: { before }, children: [new TextRun(text)] })
-
 /**
- * Титульна сторінка. Місто й рік стоять у нижньому колонтитулі першої сторінки,
- * тому лишаються внизу аркуша незалежно від довжини теми.
+ * Титульна сторінка за зразком, прийнятим на факультеті: угорі університет і кафедра, посередині
+ * вид і тема роботи, праворуч виконавець і керівник із місцем для підписів і дати.
+ * Місто й рік стоять у нижньому колонтитулі першої сторінки, тому лишаються внизу аркуша
+ * незалежно від довжини теми.
  */
 function titlePage(project: ExportProject): Paragraph[] {
   const lines = [
-    project.ministry.toUpperCase(),
-    project.university.toUpperCase(),
+    project.ministry,
+    project.university,
     withUnitWord('Факультет', project.faculty),
     withUnitWord('Кафедра', project.department),
   ].filter(Boolean)
   const supervisor = `${project.supervisorTitle} ${project.supervisor}`.trim()
 
   return [
-    ...lines.map((line) => centered(line)),
-    centered(WORK_TITLES[project.type] ?? WORK_TITLES.COURSEWORK, { bold: true, before: 2400 }),
-    centered('на тему:'),
-    centered(`«${cleanTitle(project.topic)}»`, { bold: true }),
-    signature(project.studentFemale ? 'Виконала:' : 'Виконав:', 1800),
-    signature(`${project.studentFemale ? 'студентка' : 'студент'} групи ${project.studentGroup}`.trim()),
-    ...(project.specialty ? [signature(`спеціальності ${project.specialty}`)] : []),
-    signature(project.student),
-    signature('Науковий керівник:', 240),
-    signature(supervisor),
+    ...lines.map((line) => titleLine(line)),
+    titleLine(WORK_TITLES[project.type] ?? WORK_TITLES.COURSEWORK, { bold: true, block: true }),
+    titleLine(cleanTitle(project.topic)),
+    titleLine(project.studentFemale ? 'Виконала:' : 'Виконав:', { right: true, block: true }),
+    ...[
+      `${project.studentFemale ? 'студентка' : 'студент'} групи ${project.studentGroup}`,
+      project.specialty && `спеціальності ${project.specialty}`,
+      `${SIGNATURE_LINE} ${project.student}`,
+      'Науковий керівник:',
+      `${SIGNATURE_LINE} ${supervisor}`,
+      `«___» ____________ ${project.year} р.`,
+    ]
+      .filter(Boolean)
+      .map((line) => titleLine(line.trim(), { right: true })),
   ]
 }
 
@@ -206,7 +223,7 @@ export function buildDocument({ project, sections, sources, images }: ExportInpu
         },
         headers: { default: new Header({ children: [pageNumber] }), first: new Header({ children: [new Paragraph('')] }) },
         footers: {
-          first: new Footer({ children: [centered(`${project.city} – ${project.year}`)] }),
+          first: new Footer({ children: [titleLine(`${project.city} ${project.year}`, { bold: true, underline: true })] }),
         },
         children: [...titlePage(project), ...body],
       },

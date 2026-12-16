@@ -100,12 +100,12 @@ function TitlePageForm({ project }: { project: ProjectDetails }) {
             name="university"
             defaultValue={project.university}
             placeholder="Львівський національний університет імені Івана Франка"
-            hint="Повна назва: на титульній сторінці вона пишеться великими літерами."
+            hint="Повна назва, без скорочень."
           />
           <Field label="Факультет" name="faculty" defaultValue={project.faculty} placeholder="електроніки та компʼютерних технологій" />
           <Field label="Кафедра" name="department" defaultValue={project.department} maxLength={200} />
-          <Field label="Студент" name="student" defaultValue={project.student} placeholder="Прізвище Імʼя По батькові" maxLength={200} />
-          <Field label="Група" name="studentGroup" defaultValue={project.studentGroup} placeholder="ФЕІ-35" maxLength={50} />
+          <Field label="Студент" name="student" defaultValue={project.student} placeholder="Прізвище І. Б." maxLength={200} />
+          <Field label="Група" name="studentGroup" defaultValue={project.studentGroup} placeholder="ФеІ-35" maxLength={50} />
           <label className="block">
             <span className="text-sm font-semibold">Підпис виконавця</span>
             <select name="studentFemale" defaultValue={String(project.studentFemale)} className={`mt-1.5 ${inputClass}`}>
@@ -117,6 +117,7 @@ function TitlePageForm({ project }: { project: ProjectDetails }) {
             label="Спеціальність"
             name="specialty"
             defaultValue={project.specialty}
+            placeholder="122 – Компʼютерні науки"
             maxLength={200}
             hint="Необовʼязково. Якщо порожньо, рядка на титульній сторінці не буде."
           />

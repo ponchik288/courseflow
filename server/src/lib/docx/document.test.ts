@@ -203,15 +203,20 @@ describe('renderDocx', () => {
 
   it('складає титульну сторінку з даних роботи', async () => {
     const { plain, zip } = await unpack(input())
-    expect(plain).toContain('ЛЬВІВСЬКИЙ НАЦІОНАЛЬНИЙ УНІВЕРСИТЕТ ІМЕНІ ІВАНА ФРАНКА')
+    expect(plain).toContain('Львівський національний університет імені Івана Франка')
     expect(plain).toContain('Факультет електроніки та компʼютерних технологій')
     expect(plain).toContain('Кафедра системного проєктування')
-    expect(plain).toContain('КУРСОВА РОБОТА')
-    expect(plain).toContain('«Розробка програми для підтримки написання курсової»')
+    expect(plain).toContain('Курсова робота\nРозробка програми для підтримки написання курсової\n')
     expect(plain).toContain('студент групи ФЕІ-35')
-    expect(plain).toContain('доц. Франко І. Я.')
+    expect(plain).not.toContain('спеціальності')
+    expect(plain).toContain('___________ доц. Франко І. Я.')
+    expect(plain).toContain('«___» ____________ 2026 р.')
     const footers = await Promise.all(zip.file(/word\/footer\d*\.xml/).map((file) => file.async('string')))
-    expect(footers.join('')).toContain('Львів – 2026')
+    expect(footers.join('')).toContain('Львів 2026')
+
+    const withSpecialty = input()
+    withSpecialty.project.specialty = '122 – Компʼютерні науки'
+    expect((await unpack(withSpecialty)).plain).toContain('спеціальності 122 – Компʼютерні науки')
   })
 
   it('пише «Виконала» і «студентка» для студентки', async () => {
